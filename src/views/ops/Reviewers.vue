@@ -13,6 +13,16 @@
 
       <!-- 筛选条件 -->
       <el-form :model="filters" :inline="true" style="margin-bottom: 20px">
+        <el-form-item label="赛事">
+          <el-select v-model="exportCompetitionId" placeholder="请选择赛事" clearable filterable style="width: 260px">
+            <el-option
+              v-for="comp in competitions"
+              :key="comp.id"
+              :label="comp.name"
+              :value="comp.id"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item label="机构">
           <el-select
             v-model="filters.institutionId"
@@ -38,8 +48,26 @@
         <el-form-item>
           <el-button type="primary" @click="loadData">查询</el-button>
           <el-button @click="resetFilters">重置</el-button>
-          <el-button type="success" plain :loading="exporting" :disabled="reviewers.length === 0" @click="exportExcel">
-            导出 Excel
+          <el-button
+            type="success"
+            plain
+            :loading="exportingStage === 'BOOK'"
+            :disabled="exporting"
+            @click="exportExcel('BOOK')"
+          >
+            导出书审专家
+          </el-button>
+          <el-button
+            type="success"
+            plain
+            :loading="exportingStage === 'INTERVIEW'"
+            :disabled="exporting"
+            @click="exportExcel('INTERVIEW')"
+          >
+            导出面谈专家
+          </el-button>
+          <el-button type="success" plain :loading="exportingStage === 'ALL'" :disabled="exporting" @click="exportExcel()">
+            导出全部专家
           </el-button>
           <el-button type="warning" plain :loading="downloadingIdCards" @click="downloadIdCards">
             下载身份证照片
@@ -57,7 +85,14 @@
       </el-form>
 
       <!-- 评委列表 -->
-      <el-table :data="reviewers" border stripe v-loading="loading" @selection-change="handleSelectionChange">
+      <el-table
+        :data="pagedReviewers"
+        border
+        stripe
+        max-height="60vh"
+        v-loading="loading"
+        @selection-change="handleSelectionChange"
+      >
         <el-table-column type="selection" width="46" align="center" />
         <el-table-column prop="id" label="ID" width="80" align="center" />
         <el-table-column prop="phone" label="手机号" width="130" align="center" />
@@ -97,9 +132,17 @@
         </el-table-column>
       </el-table>
 
-      <!-- 统计信息 -->
-      <div style="margin-top: 20px; color: #666; font-size: 14px">
-        共 {{ reviewers.length }} 位评审专家
+      <div class="list-footer">
+        <span class="list-total">共 {{ reviewers.length }} 位评审专家</span>
+        <el-pagination
+          v-if="reviewers.length > 0"
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          :total="reviewers.length"
+          :page-sizes="pageSizes"
+          :background="true"
+          layout="total, sizes, prev, pager, next, jumper"
+        />
       </div>
     </el-card>
 
@@ -293,7 +336,8 @@ import {
   GENDER_LABEL,
   hasReviewerMultiSelectExtension,
 } from '@/utils/reviewerProfile'
-import { getCurrentCompetitionIdSync } from '@/utils/competition'
+import { getCompetitions } from '@/api/competition'
+import { getCurrentCompetitionId, getCurrentCompetitionIdSync } from '@/utils/competition'
 import dayjs from 'dayjs'
 
 // ── 枚举（与 Profile.vue 保持一致） ─────────────────────────────────
@@ -361,6 +405,17 @@ const currentId = ref(null)
 const formRef = ref(null)
 
 const reviewers = ref([])
+const currentPage = ref(1)
+const pageSize = ref(20)
+const pageSizes = [10, 20, 50, 100]
+const pagedReviewers = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return reviewers.value.slice(start, start + pageSize.value)
+})
+watch(reviewers, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / pageSize.value) || 1)
+  if (currentPage.value > maxPage) currentPage.value = maxPage
+})
 
 // 筛选栏机构远程搜索
 const filterInstOptions = ref([])
@@ -374,6 +429,9 @@ const filters = reactive({
   institutionId: null,
   expertBackground: ''
 })
+
+const competitions = ref([])
+const exportCompetitionId = ref(null)
 
 const form = reactive({
   phone: '',
@@ -452,6 +510,7 @@ const loadData = async () => {
       } else {
         reviewers.value = []
       }
+      currentPage.value = 1
       ElMessage.success('加载成功')
     }
   } catch (error) {
@@ -523,7 +582,7 @@ const handleDelete = async (row) => {
 }
 
 const handleToggleEnabled = async (row) => {
-  const toEnable = !row.enabled
+  const toEnable = row.enabled === false
   const label = toEnable ? '启用' : '禁用'
   try {
     await ElMessageBox.confirm(
@@ -811,7 +870,8 @@ watch(drawerTab, (tab) => {
 })
 
 // ── 导出 / 下载 ──────────────────────────────────────────────────────
-const exporting = ref(false)
+const exportingStage = ref('')
+const exporting = computed(() => !!exportingStage.value)
 const downloadingIdCards = ref(false)
 
 const downloadIdCards = async () => {
@@ -834,27 +894,69 @@ const downloadIdCards = async () => {
   }
 }
 
-const exportExcel = async () => {
-  exporting.value = true
+const parseBlobError = async (blob) => {
+  if (!blob || blob.type === 'application/json' || (blob.type && blob.type.includes('json'))) {
+    try {
+      const text = await blob.text()
+      const json = JSON.parse(text)
+      return json.message || json.error || '导出失败'
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
+const exportExcel = async (stage) => {
+  const byStage = stage === 'BOOK' || stage === 'INTERVIEW'
+  if (byStage && !exportCompetitionId.value) {
+    ElMessage.warning('请先选择赛事')
+    return
+  }
+  exportingStage.value = byStage ? stage : 'ALL'
   try {
-    const competitionId = getCurrentCompetitionIdSync()
-    const blob = await exportReviewers(competitionId)
+    const competitionId = byStage ? exportCompetitionId.value : getCurrentCompetitionIdSync()
+    const blob = await exportReviewers(competitionId, byStage ? stage : undefined)
+    const errMsg = await parseBlobError(blob)
+    if (errMsg) {
+      ElMessage.error(errMsg)
+      return
+    }
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `评审专家_${dayjs().format('YYYYMMDD_HHmm')}.xlsx`
+    const prefix = stage === 'BOOK' ? '书审专家' : stage === 'INTERVIEW' ? '面谈专家' : '评审专家'
+    a.download = `${prefix}_${dayjs().format('YYYYMMDD_HHmm')}.xlsx`
     a.click()
     URL.revokeObjectURL(url)
     ElMessage.success('导出成功')
   } catch (e) {
     console.error('导出失败:', e)
-    ElMessage.error('导出失败')
+    let msg = e?.response?.data?.message || e?.message || '导出失败'
+    if (e?.response?.data instanceof Blob) {
+      msg = (await parseBlobError(e.response.data)) || msg
+    }
+    ElMessage.error(msg)
   } finally {
-    exporting.value = false
+    exportingStage.value = ''
+  }
+}
+
+const loadCompetitions = async () => {
+  try {
+    const res = await getCompetitions()
+    if (res.success) {
+      competitions.value = res.data || []
+    }
+    const currentId = await getCurrentCompetitionId()
+    exportCompetitionId.value = currentId || competitions.value[0]?.id || null
+  } catch (e) {
+    console.error('加载赛事失败:', e)
   }
 }
 
 onMounted(() => {
+  loadCompetitions()
   loadData()
 })
 </script>
@@ -871,6 +973,20 @@ onMounted(() => {
   :deep(.el-card__body) {
     padding: 20px;
   }
+}
+
+.list-footer {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.list-total {
+  color: #666;
+  font-size: 14px;
 }
 
 .profile-readonly-section {

@@ -141,8 +141,10 @@ export function getReviewers(params) {
   })
 }
 
-export function exportReviewers(competitionId) {
-  const params = competitionId ? { competitionId } : {}
+export function exportReviewers(competitionId, stage) {
+  const params = {}
+  if (competitionId) params.competitionId = competitionId
+  if (stage) params.stage = stage
   return request({
     url: '/admin/reviewers/export',
     method: 'get',

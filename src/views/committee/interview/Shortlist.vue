@@ -3,39 +3,40 @@
     <!-- 赛事进度条 -->
     <StageProgress />
 
-    <!-- 书审/面谈重叠时：切换入围操作场景（快照维度） -->
-    <el-card class="shortlist-context-card" shadow="hover">
-      <div class="context-switch-wrap">
-        <div class="context-switch-head">
-          <span class="context-switch-title">入围操作场景</span>
-          <el-tag type="info" effect="plain" size="small">书审与面谈阶段切换</el-tag>
-        </div>
-        <el-radio-group
-          v-model="rankStage"
-          size="large"
-          class="context-radio-group"
-          @change="onRankStageChange"
-        >
-          <el-radio-button value="BOOK">书审入围</el-radio-button>
-          <el-radio-button value="INTERVIEW">面谈入围</el-radio-button>
-          <!-- 决赛入围暂不上线 -->
-        </el-radio-group>
-        <p class="context-hint">
-          书审场景对应基层+综合；面谈场景对应进阶组。列表、统计与配置随场景切换。
-        </p>
-      </div>
-    </el-card>
+    <!-- 入围操作场景 + 规则与快照：合并为一块，默认折叠 -->
+    <el-card class="config-card config-collapse-card" shadow="hover" :body-style="{ padding: 0 }">
+      <el-collapse v-model="configCollapseActive" class="config-collapse">
+        <el-collapse-item name="config">
+          <template #title>
+            <div class="collapse-title-row">
+              <span class="card-title">入围规则与排名快照（{{ stageShortlistTitle }}）</span>
+              <el-tag type="info" effect="plain" size="small">{{ stageShortlistTitle }}</el-tag>
+              <el-tag type="warning" size="small">需先「计算排名」</el-tag>
+            </div>
+          </template>
 
-    <!-- 入围规则与快照 -->
-    <el-card class="config-card" shadow="hover">
-      <template #header>
-        <div class="card-header">
-          <span class="card-title">入围规则与排名快照（{{ stageShortlistTitle }}）</span>
-          <el-tag type="warning">需先「计算排名」</el-tag>
-        </div>
-      </template>
+          <div class="config-collapse-body">
+            <div class="context-switch-wrap">
+              <div class="context-switch-head">
+                <span class="context-switch-title">入围操作场景</span>
+                <el-tag type="info" effect="plain" size="small">书审与面谈阶段切换</el-tag>
+              </div>
+              <el-radio-group
+                v-model="rankStage"
+                size="large"
+                class="context-radio-group"
+                @change="onRankStageChange"
+              >
+                <el-radio-button value="BOOK">书审入围</el-radio-button>
+                <el-radio-button value="INTERVIEW">面谈入围</el-radio-button>
+                <!-- 决赛入围暂不上线 -->
+              </el-radio-group>
+              <p class="context-hint">
+                书审场景对应基层+综合；面谈场景对应进阶组。列表、统计与配置随场景切换。
+              </p>
+            </div>
 
-      <el-form label-width="120px">
+            <el-form label-width="120px">
         <el-form-item label="当前场景">
           <div style="display: flex; align-items: center; width: 100%; gap: 0;">
             <span class="scene-current-value">{{ stageShortlistTitle }}</span>
@@ -277,190 +278,67 @@
           <el-button type="primary" :loading="loading" icon="Refresh" @click="loadData">刷新数据</el-button>
           <el-button :disabled="projects.length === 0" icon="Download" @click="exportList">导出入围名单</el-button>
         </el-form-item>
-      </el-form>
+            </el-form>
+          </div>
+        </el-collapse-item>
+      </el-collapse>
     </el-card>
 
     <!-- 筛选条件 -->
     <el-card class="filter-card" shadow="hover">
-      <el-form inline>
-        <el-form-item label="组别">
-          <el-select
-            v-model="filters.groupType"
-            placeholder="全部组别"
-            clearable
-            style="width: 150px"
-            @change="loadData"
-          >
-            <el-option
-              v-for="opt in groupFilterOptions"
-              :key="opt.value"
-              :label="opt.label"
-              :value="opt.value"
-            />
-          </el-select>
-        </el-form-item>
-
-        <el-form-item label="搜索">
-          <el-input
-            v-model="filters.projectName"
-            placeholder="搜索项目名称"
-            clearable
-            style="width: 250px"
-          >
-            <template #prefix>
-              <el-icon><Search /></el-icon>
-            </template>
-          </el-input>
-        </el-form-item>
-
-        <el-form-item label="状态">
-          <el-select
-            v-model="filters.shortlistStatus"
-            placeholder="全部状态"
-            clearable
-            style="width: 180px"
-          >
-            <el-option label="已入围" value="shortlisted" />
-            <el-option label="未入围" value="not-shortlisted" />
-            <el-option label="待评分/待面谈" value="pending-interview" />
-          </el-select>
-        </el-form-item>
-      </el-form>
-    </el-card>
-
-    <!-- 统计信息：按组别分框 -->
-    <el-card class="stats-card" shadow="hover">
-      <template #header>
-        <div class="card-header stats-card-header">
-          <div>
-            <span class="card-title">入围统计 · {{ rankStage === 'BOOK' ? '基层+综合' : '进阶组' }}</span>
-            <div v-if="shortlistSnapshotMeta" class="stats-snapshot-block">
-              <div class="stats-snapshot-line1">
-                <el-tag size="small" type="primary">{{ shortlistSnapshotStageLine }}</el-tag>
-                <span v-if="snapshotTimeText" class="stats-snapshot-time">快照 {{ snapshotTimeText }}</span>
-                <span v-if="shortlistSnapshotAggregateLine" class="stats-snapshot-agg">{{
-                  shortlistSnapshotAggregateLine
-                }}</span>
-              </div>
-              <div v-if="shortlistRuleSummaryText" class="stats-snapshot-line2">
-                {{ shortlistRuleSummaryText }}
-              </div>
-            </div>
-            <el-text
-              v-else-if="snapshotTimeText"
-              type="info"
-              size="small"
-              class="stats-snapshot-legacy"
+      <div class="filter-bar">
+        <el-form inline>
+          <el-form-item label="组别">
+            <el-select
+              v-model="filters.groupType"
+              placeholder="全部组别"
+              clearable
+              style="width: 150px"
+              @change="loadData"
             >
-              最近快照：{{ snapshotTimeText }}
-            </el-text>
-          </div>
+              <el-option
+                v-for="opt in groupFilterOptions"
+                :key="opt.value"
+                :label="opt.label"
+                :value="opt.value"
+              />
+            </el-select>
+          </el-form-item>
+
+          <el-form-item label="搜索">
+            <el-input
+              v-model="filters.projectName"
+              placeholder="搜索项目名称"
+              clearable
+              style="width: 250px"
+            >
+              <template #prefix>
+                <el-icon><Search /></el-icon>
+              </template>
+            </el-input>
+          </el-form-item>
+
+          <el-form-item label="状态">
+            <el-select
+              v-model="filters.shortlistStatus"
+              placeholder="全部状态"
+              clearable
+              style="width: 180px"
+            >
+              <el-option label="已入围" value="shortlisted" />
+              <el-option label="未入围" value="not-shortlisted" />
+              <el-option label="待评分/待面谈" value="pending-interview" />
+            </el-select>
+          </el-form-item>
+        </el-form>
+        <div class="filter-extra-actions">
+          <el-button @click="statsDialogVisible = true">
+            入围统计 · {{ rankStage === 'BOOK' ? '基层+综合' : '进阶组' }}
+          </el-button>
+          <el-button @click="ruleDialogVisible = true">规则说明（An / B / Cn / D）</el-button>
         </div>
-      </template>
-
-      <el-row :gutter="20">
-        <el-col v-show="rankStage === 'BOOK'" :xs="24" :lg="24">
-          <div class="stats-segment-box stats-segment--plain">
-            <div class="stats-segment-title">基层组 + 综合组</div>
-            <div class="stat-grid">
-              <div class="stat-cell">
-                <div class="stat-label">总项目数</div>
-                <div class="stat-value">{{ statsNonAdvanced.total }}</div>
-              </div>
-              <div class="stat-cell">
-                <div class="stat-label">总入围数 & 比例</div>
-                <div class="stat-value">
-                  {{ statsNonAdvanced.shortlistedCount }}
-                  <span class="stat-sub">({{ statsNonAdvanced.ratio }}%)</span>
-                </div>
-              </div>
-              <div class="stat-cell">
-                <div class="stat-label">增补入围</div>
-                <div class="stat-value accent">{{ statsNonAdvanced.includeShortlistedCount }}</div>
-                <div class="stat-hint">线内增补</div>
-              </div>
-              <div class="stat-cell">
-                <div class="stat-label">手动增补</div>
-                <div class="stat-value warn">{{ statsNonAdvanced.manualAddCount }}</div>
-                <div class="stat-hint">人工</div>
-              </div>
-              <div class="stat-cell">
-                <div class="stat-label">手动取消</div>
-                <div class="stat-value danger">{{ statsNonAdvanced.manualRemoveCount }}</div>
-                <div class="stat-hint">人工</div>
-              </div>
-            </div>
-            <div class="stats-segment-foot">
-              书审进度：{{ statsNonAdvanced.bookDone }} / {{ statsNonAdvanced.total }}
-            </div>
-          </div>
-        </el-col>
-
-        <el-col v-show="rankStage === 'INTERVIEW'" :xs="24" :lg="24">
-          <div class="stats-segment-box stats-segment--advanced">
-            <div class="stats-segment-title">进阶组</div>
-            <div class="stat-grid">
-              <div class="stat-cell">
-                <div class="stat-label">总项目数</div>
-                <div class="stat-value">{{ statsAdvanced.total }}</div>
-              </div>
-              <div class="stat-cell">
-                <div class="stat-label">总入围数 & 比例</div>
-                <div class="stat-value">
-                  {{ statsAdvanced.shortlistedCount }}
-                  <span class="stat-sub">({{ statsAdvanced.ratio }}%)</span>
-                </div>
-              </div>
-              <div class="stat-cell">
-                <div class="stat-label">增补入围</div>
-                <div class="stat-value accent">{{ statsAdvanced.includeShortlistedCount }}</div>
-                <div class="stat-hint">线内增补</div>
-              </div>
-              <div class="stat-cell">
-                <div class="stat-label">手动增补</div>
-                <div class="stat-value warn">{{ statsAdvanced.manualAddCount }}</div>
-                <div class="stat-hint">人工</div>
-              </div>
-              <div class="stat-cell">
-                <div class="stat-label">手动取消</div>
-                <div class="stat-value danger">{{ statsAdvanced.manualRemoveCount }}</div>
-                <div class="stat-hint">人工</div>
-              </div>
-            </div>
-            <div class="stats-segment-foot">
-              书审/面谈：{{ statsAdvanced.bookDone }} / {{ statsAdvanced.interviewDone }} / {{ statsAdvanced.total }}
-            </div>
-          </div>
-        </el-col>
-      </el-row>
+      </div>
     </el-card>
-
-    <!-- 算法与业务规则（页内可见，不必仅依赖导出文件） -->
-    <el-collapse v-model="ruleCollapseActive" class="rule-collapse-card">
-      <el-collapse-item name="rules">
-        <template #title>
-          <span class="rule-collapse-title">评分调整与入围规则说明（An / B / Cn / D）</span>
-          <el-tag size="small" type="success" effect="plain" style="margin-left: 8px">对照列表列</el-tag>
-        </template>
-        <div class="rule-doc">
-          <p class="rule-lead">
-            专家对项目打分后，系统按小组做系数调整得到<strong>调整分</strong>再排名；本页列表可直接查看，不必仅依赖导出。
-          </p>
-          <ol class="rule-ol">
-            <li>评分以 <strong>80 分</strong>为基准。</li>
-            <li>
-              同组别内：小组均分 <strong>An</strong>，全组均分 <strong>B</strong>，系数 <strong>Cn = An÷B</strong>，项目调整分 <strong>D</strong> = 项目均分÷Cn；按 D 排名并结合入围规则定线。
-            </li>
-            <li><strong>去极值</strong>：算 An、B 时去掉 65 分以下与 95 分以上（后台执行）。</li>
-          </ol>
-          <p class="rule-map-title">列表列含义</p>
-          <ul class="rule-map">
-            <li><strong>原始均分 / 调整分</strong>；<strong>Cn</strong>；<strong>小组/全组</strong>（An/B）；<strong>排名</strong>。</li>
-            <li>入围线由上方场景中的配置与后台规则共同决定。</li>
-          </ul>
-        </div>
-      </el-collapse-item>
-    </el-collapse>
 
     <!-- 项目列表 -->
     <el-card shadow="hover">
@@ -484,12 +362,13 @@
       </el-alert>
 
       <el-table
-        :data="filteredProjects"
+        :data="pagedProjects"
         border
         stripe
         v-loading="loading"
         :row-class-name="getRowClassName"
         style="width: 100%"
+        max-height="60vh"
       >
         <!-- 排名 irank -->
         <el-table-column width="90" align="center" fixed>
@@ -688,7 +567,143 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div class="pagination-container">
+        <el-pagination
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          :total="filteredProjects.length"
+          :page-sizes="pageSizes"
+          layout="total, sizes, prev, pager, next, jumper"
+          background
+        />
+      </div>
     </el-card>
+
+    <!-- 入围统计弹窗 -->
+    <el-dialog
+      v-model="statsDialogVisible"
+      :title="'入围统计 · ' + (rankStage === 'BOOK' ? '基层+综合' : '进阶组')"
+      width="820px"
+      destroy-on-close
+    >
+      <div v-if="shortlistSnapshotMeta" class="stats-snapshot-block stats-snapshot-block--dialog">
+        <div class="stats-snapshot-line1">
+          <el-tag size="small" type="primary">{{ shortlistSnapshotStageLine }}</el-tag>
+          <span v-if="snapshotTimeText" class="stats-snapshot-time">快照 {{ snapshotTimeText }}</span>
+          <span v-if="shortlistSnapshotAggregateLine" class="stats-snapshot-agg">{{
+            shortlistSnapshotAggregateLine
+          }}</span>
+        </div>
+        <div v-if="shortlistRuleSummaryText" class="stats-snapshot-line2">
+          {{ shortlistRuleSummaryText }}
+        </div>
+      </div>
+      <el-text
+        v-else-if="snapshotTimeText"
+        type="info"
+        size="small"
+        class="stats-snapshot-legacy"
+      >
+        最近快照：{{ snapshotTimeText }}
+      </el-text>
+
+      <div v-show="rankStage === 'BOOK'" class="stats-segment-box stats-segment--plain">
+        <div class="stats-segment-title">基层组 + 综合组</div>
+        <div class="stat-grid">
+          <div class="stat-cell">
+            <div class="stat-label">总项目数</div>
+            <div class="stat-value">{{ statsNonAdvanced.total }}</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">总入围数 & 比例</div>
+            <div class="stat-value">
+              {{ statsNonAdvanced.shortlistedCount }}
+              <span class="stat-sub">({{ statsNonAdvanced.ratio }}%)</span>
+            </div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">增补入围</div>
+            <div class="stat-value accent">{{ statsNonAdvanced.includeShortlistedCount }}</div>
+            <div class="stat-hint">线内增补</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">手动增补</div>
+            <div class="stat-value warn">{{ statsNonAdvanced.manualAddCount }}</div>
+            <div class="stat-hint">人工</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">手动取消</div>
+            <div class="stat-value danger">{{ statsNonAdvanced.manualRemoveCount }}</div>
+            <div class="stat-hint">人工</div>
+          </div>
+        </div>
+        <div class="stats-segment-foot">
+          书审进度：{{ statsNonAdvanced.bookDone }} / {{ statsNonAdvanced.total }}
+        </div>
+      </div>
+
+      <div v-show="rankStage === 'INTERVIEW'" class="stats-segment-box stats-segment--advanced">
+        <div class="stats-segment-title">进阶组</div>
+        <div class="stat-grid">
+          <div class="stat-cell">
+            <div class="stat-label">总项目数</div>
+            <div class="stat-value">{{ statsAdvanced.total }}</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">总入围数 & 比例</div>
+            <div class="stat-value">
+              {{ statsAdvanced.shortlistedCount }}
+              <span class="stat-sub">({{ statsAdvanced.ratio }}%)</span>
+            </div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">增补入围</div>
+            <div class="stat-value accent">{{ statsAdvanced.includeShortlistedCount }}</div>
+            <div class="stat-hint">线内增补</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">手动增补</div>
+            <div class="stat-value warn">{{ statsAdvanced.manualAddCount }}</div>
+            <div class="stat-hint">人工</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">手动取消</div>
+            <div class="stat-value danger">{{ statsAdvanced.manualRemoveCount }}</div>
+            <div class="stat-hint">人工</div>
+          </div>
+        </div>
+        <div class="stats-segment-foot">
+          书审/面谈：{{ statsAdvanced.bookDone }} / {{ statsAdvanced.interviewDone }} / {{ statsAdvanced.total }}
+        </div>
+      </div>
+    </el-dialog>
+
+    <!-- 规则说明弹窗 -->
+    <el-dialog
+      v-model="ruleDialogVisible"
+      title="评分调整与入围规则说明（An / B / Cn / D）"
+      width="640px"
+      destroy-on-close
+    >
+      <div class="rule-doc">
+        <p class="rule-lead">
+          专家对项目打分后，系统按小组做系数调整得到<strong>调整分</strong>再排名；本页列表可直接查看，不必仅依赖导出。
+        </p>
+        <ol class="rule-ol">
+          <li>评分以 <strong>80 分</strong>为基准。</li>
+          <li>
+            同组别内：小组均分 <strong>An</strong>，全组均分 <strong>B</strong>，系数 <strong>Cn = An÷B</strong>，项目调整分 <strong>D</strong> = 项目均分÷Cn；按 D 排名并结合入围规则定线。
+          </li>
+          <li><strong>去极值</strong>：算 An、B 时去掉 65 分以下与 95 分以上（后台执行）。</li>
+        </ol>
+        <p class="rule-map-title">列表列含义</p>
+        <ul class="rule-map">
+          <li><strong>原始均分 / 调整分</strong>；<strong>Cn</strong>；<strong>小组/全组</strong>（An/B）；<strong>排名</strong>。</li>
+          <li>入围线由上方场景中的配置与后台规则共同决定。</li>
+        </ul>
+      </div>
+    </el-dialog>
 
     <!-- 详情对话框 -->
     <el-dialog
@@ -1012,7 +1027,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, reactive } from 'vue'
+import { ref, computed, onMounted, reactive, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, QuestionFilled } from '@element-plus/icons-vue'
 import {
@@ -1035,8 +1050,10 @@ import { getReviewScore } from '@/api/review'
 import { getCurrentCompetitionId, getCurrentCompetitionIdSync } from '@/utils/competition'
 
 const competitionId = ref(getCurrentCompetitionIdSync())
-/** 规则说明折叠，默认收起 */
-const ruleCollapseActive = ref([])
+const statsDialogVisible = ref(false)
+const ruleDialogVisible = ref(false)
+/** 入围配置折叠：默认收起，展开后可切换场景并改规则 */
+const configCollapseActive = ref([])
 
 /** 排名快照阶段：与后台 stage 一致 */
 const rankStage = ref('BOOK')
@@ -1086,6 +1103,10 @@ const filters = ref({
   projectName: '',
   shortlistStatus: ''
 })
+
+const currentPage = ref(1)
+const pageSize = ref(20)
+const pageSizes = [10, 20, 50, 100]
 
 const projects = ref([])
 const loading = ref(false)
@@ -1300,6 +1321,21 @@ const filteredProjects = computed(() => {
   }
 
   return list
+})
+
+const pagedProjects = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return filteredProjects.value.slice(start, start + pageSize.value)
+})
+
+watch(
+  () => [filters.value.groupType, filters.value.projectName, filters.value.shortlistStatus, rankStage.value],
+  () => { currentPage.value = 1 }
+)
+
+watch(filteredProjects, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / pageSize.value) || 1)
+  if (currentPage.value > maxPage) currentPage.value = maxPage
 })
 
 function buildSegmentStats(list) {
@@ -2141,14 +2177,49 @@ onMounted(async () => {
   padding: 20px;
 }
 
-.shortlist-context-card {
-  margin-bottom: 20px;
+.config-collapse-card {
   border: 1px solid var(--el-color-primary-light-5);
   background: linear-gradient(180deg, var(--el-color-primary-light-9) 0%, var(--el-bg-color) 48%);
 }
 
+.config-collapse {
+  border: none;
+}
+
+.config-collapse :deep(.el-collapse-item__header) {
+  height: auto;
+  min-height: 48px;
+  padding: 0 16px;
+  line-height: 1.4;
+  font-weight: 600;
+  border-bottom: none;
+}
+
+.config-collapse :deep(.el-collapse-item__wrap) {
+  border-bottom: none;
+}
+
+.config-collapse :deep(.el-collapse-item__content) {
+  padding-bottom: 0;
+}
+
+.collapse-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  flex: 1;
+  gap: 8px 10px;
+  padding: 8px 0;
+}
+
+.config-collapse-body {
+  padding: 4px 16px 16px;
+}
+
 .context-switch-wrap {
-  padding: 4px 4px 0;
+  padding: 4px 4px 12px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
 }
 
 .context-switch-head {
@@ -2190,24 +2261,30 @@ onMounted(async () => {
   vertical-align: middle;
 }
 
-.rule-collapse-card {
-  margin-bottom: 20px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
-  overflow: hidden;
-  --el-collapse-header-height: 48px;
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
 }
 
-.rule-collapse-title {
-  font-weight: 600;
-  color: var(--el-text-color-primary);
+.filter-bar :deep(.el-form-item) {
+  margin-bottom: 0;
+}
+
+.filter-extra-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 2px;
 }
 
 .rule-doc {
   font-size: 14px;
   color: var(--el-text-color-regular);
   line-height: 1.65;
-  padding: 4px 8px 12px;
+  padding: 0 4px 4px;
 }
 
 .rule-lead {
@@ -2242,8 +2319,7 @@ onMounted(async () => {
 }
 
 .config-card,
-.filter-card,
-.stats-card {
+.filter-card {
   margin-bottom: 20px;
 }
 
@@ -2253,16 +2329,19 @@ onMounted(async () => {
   align-items: center;
 }
 
-.stats-card-header {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0;
-  width: 100%;
+.pagination-container {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
 }
 
 .stats-snapshot-block {
   margin-top: 8px;
   width: 100%;
+}
+
+.stats-snapshot-block--dialog {
+  margin: 0 0 16px;
 }
 
 .stats-snapshot-line1 {

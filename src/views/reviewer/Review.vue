@@ -430,9 +430,7 @@ const activeCollapse = ref([]) // 活动说明/项目摘要 默认全部折叠
 const activeProjectInfo = ref(['projectInfo']) // 项目信息默认展开
 
 const BOOK_MAX = { planScore: 10, problemAnalysisScore: 20, implementationScore: 20, resultScore: 15, reviewScore: 10, operationScore: 10, presentationScore: 15 }
-const INTERVIEW_MAX = { topicScore: 10, processScore: 40, interviewOperationScore: 20, resultScore: 30 }
 
-// 每5分一个刻度
 const makeMarks = (max) => {
   const m = {}
   for (let i = 0; i <= max; i += 5) {
@@ -443,8 +441,6 @@ const makeMarks = (max) => {
 const marks10 = makeMarks(10)
 const marks15 = makeMarks(15)
 const marks20 = makeMarks(20)
-const marks30 = makeMarks(30)
-const marks40 = makeMarks(40)
 
 const form = reactive({
   // 书审字段（默认满分）

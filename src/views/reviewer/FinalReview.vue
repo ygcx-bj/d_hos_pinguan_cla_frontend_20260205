@@ -29,6 +29,7 @@
             :max="100"
             :step="0.5"
             :precision="1"
+            :controls="false"
             :disabled="isViewMode"
             size="large"
             style="width: 160px"
@@ -372,6 +373,10 @@ const handleSaveDraft = async () => {
 
 // ── 提交评分 ────────────────────────────────────────────────
 const handleSubmit = async () => {
+  if (form.value.total == null || form.value.total === '') {
+    ElMessage.warning('请先填写评分')
+    return
+  }
   try {
     await ElMessageBox.confirm(
       `当前评分 ${form.value.total} 分，提交后不可修改，确认提交？`,

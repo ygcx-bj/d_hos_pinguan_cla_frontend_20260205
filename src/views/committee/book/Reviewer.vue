@@ -274,7 +274,7 @@
 
         <el-table 
           v-else
-          :data="filteredAssignedTasks" 
+          :data="pagedAssignedTasks" 
           border 
           stripe
           max-height="500"
@@ -304,8 +304,15 @@
           </el-table-column>
         </el-table>
 
-        <div style="margin-top: 15px; text-align: right; color: #606266;">
-          共 {{ filteredAssignedTasks.length }} / {{ allAssignedTasks.length }} 条任务记录
+        <div v-if="filteredAssignedTasks.length > 0" class="pagination-container">
+          <el-pagination
+            v-model:current-page="assignedCurrentPage"
+            v-model:page-size="assignedPageSize"
+            :total="filteredAssignedTasks.length"
+            :page-sizes="assignedPageSizes"
+            layout="total, sizes, prev, pager, next, jumper"
+            background
+          />
         </div>
       </div>
       <template #footer>
@@ -316,7 +323,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { MagicStick, User, Refresh, List } from '@element-plus/icons-vue'
 import { filterRegistrations, getReviewers, createReviewTask, autoAssignReviewers, getAdminReviewTasks } from '@/api/admin'
@@ -389,8 +396,34 @@ const filteredAssignedTasks = computed(() =>
     return true
   })
 )
+
+const assignedCurrentPage = ref(1)
+const assignedPageSize = ref(20)
+const assignedPageSizes = [10, 20, 50, 100]
+
+const pagedAssignedTasks = computed(() => {
+  const start = (assignedCurrentPage.value - 1) * assignedPageSize.value
+  return filteredAssignedTasks.value.slice(start, start + assignedPageSize.value)
+})
+
+watch(
+  () => [
+    assignedTaskFilter.value.groupType,
+    assignedTaskFilter.value.groupCode,
+    assignedTaskFilter.value.institution,
+    assignedTaskFilter.value.reviewerName
+  ],
+  () => { assignedCurrentPage.value = 1 }
+)
+
+watch(filteredAssignedTasks, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / assignedPageSize.value) || 1)
+  if (assignedCurrentPage.value > maxPage) assignedCurrentPage.value = maxPage
+})
+
 const resetAssignedTaskFilter = () => {
   assignedTaskFilter.value = { groupType: '', groupCode: '', institution: '', reviewerName: '' }
+  assignedCurrentPage.value = 1
   loadAllAssignedTasks()
 }
 
@@ -424,7 +457,8 @@ const loadReviewers = async () => {
   try {
     const res = await getReviewers({
       competitionId: competitionId.value,
-      name: reviewerSearchName.value || undefined
+      name: reviewerSearchName.value || undefined,
+      enabled: true
     })
     console.log('📊 评委API响应:', res)
     if (res.success) {
@@ -729,6 +763,7 @@ const handleAutoAssign = async () => {
 
 // 显示已分配任务对话框
 const showAssignedTasksDialog = async () => {
+  assignedCurrentPage.value = 1
   assignedTasksDialogVisible.value = true
   await loadAllAssignedTasks()
 }
