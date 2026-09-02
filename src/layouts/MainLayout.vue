@@ -115,8 +115,6 @@
       </el-main>
     </el-container>
 
-    <!-- Token 调试器 (仅开发环境显示) -->
-    <TokenDebugger />
   </el-container>
 </template>
 
@@ -126,7 +124,6 @@ import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { ElMessage } from 'element-plus'
 import { Expand } from '@element-plus/icons-vue'
-import TokenDebugger from '@/components/TokenDebugger.vue'
 
 const router = useRouter()
 const route = useRoute()

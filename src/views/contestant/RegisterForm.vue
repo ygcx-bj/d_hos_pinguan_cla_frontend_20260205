@@ -10,13 +10,14 @@
         </div>
       </template>
       
-      <!-- 步骤条 -->
-      <el-steps :active="currentStep" align-center finish-status="success" style="margin-bottom: 30px;">
-        <el-step title="基本信息" />
-        <el-step title="成员信息" />
-        <el-step title="活动说明" />
-        <el-step title="项目总结" />
-        <el-step title="材料上传" />
+      <!-- 步骤条：已有报名记录可点击跳转 -->
+      <el-steps :active="currentStep" align-center finish-status="success" class="register-steps">
+        <el-step
+          v-for="(title, index) in stepTitles"
+          :key="title"
+          :title="title"
+          @click="goToStep(index)"
+        />
       </el-steps>
       
       <div v-loading="loading">
@@ -147,7 +148,7 @@
                     <el-form-item :label="`姓名`" :prop="`participants.${index}.name`" :rules="[{ required: true, message: '请输入姓名' }]">
                       <el-input v-model="member.name" placeholder="请输入姓名" style="width: 200px;" />
                     </el-form-item>
-                    <el-form-item :label="`职称`" :prop="`participants.${index}.title`">
+                    <el-form-item :label="`职称`" :prop="`participants.${index}.title`" :rules="[{ required: true, message: '请输入职称' }]">
                       <el-input v-model="member.title" placeholder="请输入职称" style="width: 200px;" />
                     </el-form-item>
                     <el-form-item :label="`科室`" :prop="`participants.${index}.department`">
@@ -171,7 +172,7 @@
                     <el-form-item :label="`姓名`" :prop="`mentors.${index}.name`" :rules="[{ required: true, message: '请输入姓名' }]">
                       <el-input v-model="mentor.name" placeholder="请输入姓名" style="width: 200px;" />
                     </el-form-item>
-                    <el-form-item :label="`职称`" :prop="`mentors.${index}.title`">
+                    <el-form-item :label="`职称`" :prop="`mentors.${index}.title`" :rules="[{ required: true, message: '请输入职称' }]">
                       <el-input v-model="mentor.title" placeholder="请输入职称" style="width: 200px;" />
                     </el-form-item>
                   </div>
@@ -386,7 +387,7 @@
               show-icon
               style="margin-bottom: 16px;"
             >
-              草稿材料已保存至服务器，提交时将直接复用，无需重复上传。在线预览/下载请在提交成功后使用（正式 material id）。
+              草稿材料已保存至服务器，提交时将直接复用，无需重复上传。点击文件名可在线预览或下载。
             </el-alert>
             <el-form-item label="报名表 Word" required>
               <div style="display: flex; flex-direction: column; gap: 12px;">
@@ -524,6 +525,13 @@
         </div>
       </div>
     </el-card>
+
+    <FilePreviewDialog
+      v-model="filePreviewVisible"
+      :file-url="previewFileUrl"
+      :file-name="previewFileName"
+      :show-download="true"
+    />
   </div>
 </template>
 
@@ -549,7 +557,8 @@ import {
 import { getCompetitions } from '@/api/competition'
 import { getDictionaries } from '@/api/dictionary'
 import { getActiveTemplates, downloadTemplate } from '@/api/systemTemplate'
-import { uploadMaterial, deleteMaterial, downloadMaterial } from '@/api/material'
+import { uploadMaterial, deleteMaterial, previewRegistrationMaterialBlob } from '@/api/material'
+import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
 import { getInstitution } from '@/api/institution'
 
 const route = useRoute()
@@ -560,6 +569,17 @@ const registrationId = ref(route.params.id !== 'new' ? route.params.id : null)
 /** 详情加载 / 上传成功后跟踪的服务端材料 id，用于检测「从列表移除」并 DELETE */
 const trackedServerMaterialIds = ref(new Set())
 const currentStep = ref(0)
+const stepTitles = ['基本信息', '成员信息', '活动说明', '项目总结', '材料上传']
+
+const goToStep = (index) => {
+  if (index === currentStep.value) return
+  // 新建且尚未落到服务器时，不能跳过未完成的步骤
+  if (!registrationId.value && index > currentStep.value) {
+    ElMessage.warning('请先完成当前步骤后再继续')
+    return
+  }
+  currentStep.value = index
+}
 const loading = ref(false)
 const saving = ref(false)
 const submitting = ref(false)
@@ -650,12 +670,29 @@ const form = reactive({
 })
 
 const isDisabled = computed(() => form.status === 'SUBMITTED')
-/** 草稿记录：材料 id 属于 draft 表，不可走 /materials/{id}/download|preview */
+/** 草稿记录：材料 id 属于 draft 表，走 /registrations/{id}/materials/{materialId}/preview */
 const isDraftRecord = ref(true)
+const filePreviewVisible = ref(false)
+const previewFileUrl = ref(null)
+const previewFileName = ref('')
+
+const revokePreviewUrl = () => {
+  if (previewFileUrl.value && String(previewFileUrl.value).startsWith('blob:')) {
+    URL.revokeObjectURL(previewFileUrl.value)
+  }
+  previewFileUrl.value = null
+}
 
 // 三级机构不可选基层组
 const institutionLevel = ref('')
 const isThirdLevel = computed(() => institutionLevel.value?.startsWith('三级'))
+
+watch(filePreviewVisible, (open) => {
+  if (!open) {
+    revokePreviewUrl()
+    blurUploadFocus()
+  }
+})
 
 watch(isThirdLevel, (val) => {
   if (val && form.basic.groupType === 'BASIC') {
@@ -1033,8 +1070,10 @@ const nextStep = async () => {
       }
     }
   } else if (currentStep.value === 1) {
-    await saveMembers()
-    valid = true
+    valid = await membersFormRef.value.validate().catch(() => false)
+    if (valid) {
+      valid = await saveMembers()
+    }
   } else if (currentStep.value === 2) {
     valid = await activityFormRef.value.validate().catch(() => false)
     if (valid) {
@@ -1269,7 +1308,12 @@ const saveMembers = async () => {
       ...form.members.participants,
       ...form.members.mentors
     ]
-    
+    const missingTitle = members.find(m => m.name?.trim() && !m.title?.trim())
+    if (missingTitle) {
+      ElMessage.warning(`请填写成员「${missingTitle.name}」的职称后再继续`)
+      return false
+    }
+
     const res = await updateRegistrationMembers(registrationId.value, { members })
     if (res.success) {
       ElMessage.success('保存成功')
@@ -1396,11 +1440,17 @@ const submitForm = async () => {
       return
     }
     
-    // 校验成员信息：名字为空视为无效
-    const invalidParticipant = form.members.participants.some(p => !p.name?.trim())
-    const invalidMentor = form.members.mentors.some(p => !p.name?.trim())
-    if (invalidParticipant || invalidMentor) {
+    // 校验成员信息：名字、职称为空视为无效
+    const allMembers = [...form.members.participants, ...form.members.mentors]
+    const invalidName = allMembers.some(p => !p.name?.trim())
+    const missingTitle = allMembers.find(p => p.name?.trim() && !p.title?.trim())
+    if (invalidName) {
       ElMessage.warning('成员信息中存在未填写姓名的记录，请补充后再提交')
+      currentStep.value = 1
+      return
+    }
+    if (missingTitle) {
+      ElMessage.warning(`请填写成员「${missingTitle.name}」的职称后再提交`)
       currentStep.value = 1
       return
     }
@@ -1512,27 +1562,36 @@ const submitForm = async () => {
 }
 
 /**
- * 点击已上传文件名：草稿期仅展示文件名；已提交后用正式 material_files.id 下载
+ * 点击已上传文件名：本地未保存文件直接预览；已落库（草稿/正式）走报名材料预览接口
  */
+const blurUploadFocus = () => {
+  const el = document.activeElement
+  if (el instanceof HTMLElement) el.blur()
+}
+
 const handleMaterialPreview = async (file) => {
-  if (!file?.id && !file?.name) return
-  if (isDraftRecord.value) {
-    ElMessage.info(`草稿材料「${file.name || '已上传文件'}」已保存，提交后可预览/下载`)
+  blurUploadFocus()
+  const name = file?.name || file?.fileName || '文件预览'
+  const localFile = file?.raw
+  if (localFile instanceof File) {
+    revokePreviewUrl()
+    previewFileName.value = name
+    previewFileUrl.value = URL.createObjectURL(localFile)
+    filePreviewVisible.value = true
     return
   }
-  if (!file.id) return
+  if (!file?.id || !registrationId.value) {
+    ElMessage.info(`文件「${name}」尚未保存，请先保存草稿后再预览`)
+    return
+  }
   try {
-    const blob = await downloadMaterial(file.id)
-    const url = window.URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = file.name || '下载文件'
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    window.URL.revokeObjectURL(url)
+    const blob = await previewRegistrationMaterialBlob(registrationId.value, file.id)
+    revokePreviewUrl()
+    previewFileName.value = name
+    previewFileUrl.value = URL.createObjectURL(blob)
+    filePreviewVisible.value = true
   } catch {
-    ElMessage.error('下载失败，请重试')
+    ElMessage.error('预览失败，请重试')
   }
 }
 
@@ -1559,6 +1618,19 @@ onMounted(async () => {
 <style scoped lang="scss">
 .register-form-page {
   padding: 20px;
+
+  .register-steps {
+    margin-bottom: 30px;
+
+    :deep(.el-step) {
+      cursor: pointer;
+    }
+
+    :deep(.el-step__head),
+    :deep(.el-step__title) {
+      cursor: pointer;
+    }
+  }
   
   .card-header {
     display: flex;
@@ -1570,6 +1642,11 @@ onMounted(async () => {
   
   .member-item {
     margin-bottom: 15px;
+  }
+
+  /* 预览关闭后 el-upload 会把焦点还回文件行，弹出「按Delete键可删除」叠在文件名上 */
+  :deep(.el-upload-list__item .el-icon--close-tip) {
+    display: none !important;
   }
   
   .template-download-hint {
