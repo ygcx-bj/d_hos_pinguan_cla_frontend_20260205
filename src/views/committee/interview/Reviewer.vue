@@ -345,7 +345,7 @@ const {
   extractDataList: regExtractDataList,
   resetPagination: regResetPagination,
   getPaginationParams: regGetPaginationParams
-} = usePagination({ defaultPageSize: 50 })
+} = usePagination({ defaultPageSize: 20 })
 
 // 报名列表（仅进阶组）
 const registrations = ref([])

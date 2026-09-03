@@ -1,8 +1,12 @@
 <template>
   <el-container class="main-layout">
-    <el-header class="header">
+    <el-header class="header" height="56px">
       <div class="header-left">
         <el-icon v-if="isMobile" class="hamburger" @click="drawerOpen = true"><Expand /></el-icon>
+        <el-icon v-else class="collapse-btn" @click="isCollapse = !isCollapse">
+          <Fold v-if="!isCollapse" />
+          <Expand v-else />
+        </el-icon>
         <h1 class="title">浙江省医院品管大赛平台</h1>
       </div>
       <div class="header-right">
@@ -123,13 +127,13 @@ import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { ElMessage } from 'element-plus'
-import { Expand } from '@element-plus/icons-vue'
+import { Expand, Fold } from '@element-plus/icons-vue'
 
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
 
-const isCollapse = ref(false)
+const isCollapse = ref(window.innerWidth <= 1366 && window.innerWidth > 768)
 const sidebarWidth = computed(() => isCollapse.value ? '64px' : '220px')
 
 // 移动端检测
@@ -300,26 +304,29 @@ const handleCommand = (command) => {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: #fff;
-    border-bottom: 1px solid #e8e8e8;
-    padding: 0 20px;
+    height: 56px;
+    background: var(--color-bg-card);
+    border-bottom: 1px solid var(--color-border);
+    padding: 0 24px;
+    box-shadow: none;
     
     .header-left {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
 
-      .hamburger {
-        font-size: 22px;
-        color: #1890ff;
+      .hamburger,
+      .collapse-btn {
+        font-size: 20px;
+        color: var(--color-primary);
         cursor: pointer;
         flex-shrink: 0;
       }
 
       .title {
         font-size: 20px;
-        font-weight: 600;
-        color: #1890ff;
+        font-weight: 700;
+        color: var(--color-primary);
         margin: 0;
         white-space: nowrap;
         overflow: hidden;
@@ -335,18 +342,20 @@ const handleCommand = (command) => {
         align-items: center;
         gap: 8px;
         cursor: pointer;
+        color: var(--color-text-primary);
 
         .user-name {
           white-space: nowrap;
+          font-size: 14px;
         }
 
         .role-tag {
           padding: 2px 8px;
-          background: #e6f7ff;
-          border: 1px solid #91d5ff;
+          background: var(--color-primary-light);
+          border: 1px solid #b0c6d3;
           border-radius: 4px;
           font-size: 12px;
-          color: #1890ff;
+          color: var(--color-primary);
           white-space: nowrap;
         }
       }
@@ -373,159 +382,127 @@ const handleCommand = (command) => {
   }
   
   .content-container {
-    height: calc(100vh - 60px);
+    height: calc(100vh - 56px);
     
     .sidebar {
-      background: #fff;
-      border-right: 1px solid #e8e8e8;
+      background: var(--color-primary);
+      border-right: none;
       overflow-y: auto;
       
       .el-menu {
         border-right: none;
-        // 侧边栏整体渐变背景
-        background: linear-gradient(180deg, #001d3d 0%, #000e1f 100%);
+        background: var(--color-primary);
 
-        // ── 一级：sub-menu 标题（有子项的折叠组）──
         :deep(.level-1-submenu > .el-sub-menu__title) {
-          font-size: 13.5px;
-          font-weight: 700;
-          color: #e8f4ff;
-          letter-spacing: 0.6px;
-          // 渐变左边框：用 background 模拟（蓝→青）
-          background-image: linear-gradient(to bottom, #1890ff, #36cfc9),
-                            linear-gradient(to right, rgba(24, 144, 255, 0.08), transparent);
-          background-size: 3px 100%, 100% 100%;
-          background-position: left center, left center;
-          background-repeat: no-repeat, no-repeat;
-          padding-left: 18px !important;
+          font-size: 14px;
+          font-weight: 600;
+          color: #ebf5fb;
+          letter-spacing: 0.4px;
+          padding-left: 20px !important;
 
           .el-icon {
-            // 图标也做渐变（用 filter 近似）
-            color: #40c9ff;
-            font-size: 15px;
-            filter: drop-shadow(0 0 4px rgba(64, 201, 255, 0.5));
+            color: #ebf5fb;
+            font-size: 16px;
           }
 
           &:hover {
-            background-image: linear-gradient(to bottom, #1890ff, #36cfc9),
-                              linear-gradient(90deg, rgba(24, 144, 255, 0.18), transparent 80%);
-            background-size: 3px 100%, 100% 100%;
-            background-color: transparent !important;
+            background: var(--color-hover) !important;
           }
         }
 
-        // ── 一级：直接菜单项（无子项，如"入围管理"）──
         :deep(.level-1-item) {
-          font-size: 13.5px;
-          font-weight: 700;
-          color: #e8f4ff;
-          letter-spacing: 0.6px;
-          background-image: linear-gradient(to bottom, #1890ff, #36cfc9),
-                            linear-gradient(to right, rgba(24, 144, 255, 0.08), transparent);
-          background-size: 3px 100%, 100% 100%;
-          background-position: left center, left center;
-          background-repeat: no-repeat, no-repeat;
-          padding-left: 18px !important;
+          font-size: 14px;
+          font-weight: 600;
+          color: #ebf5fb;
+          padding-left: 20px !important;
 
           .el-icon {
-            color: #40c9ff;
-            font-size: 15px;
-            filter: drop-shadow(0 0 4px rgba(64, 201, 255, 0.5));
+            color: #ebf5fb;
+            font-size: 16px;
           }
 
           &:hover {
-            background-image: linear-gradient(to bottom, #1890ff, #36cfc9),
-                              linear-gradient(90deg, rgba(24, 144, 255, 0.25), transparent 80%);
-            background-size: 3px 100%, 100% 100%;
-            background-color: transparent !important;
+            background: var(--color-hover) !important;
             color: #ffffff !important;
           }
 
           &.is-active {
-            background-image: linear-gradient(to bottom, #1890ff, #36cfc9),
-                              linear-gradient(90deg, rgba(24, 144, 255, 0.3), transparent 80%);
-            background-size: 3px 100%, 100% 100%;
-            background-color: transparent !important;
+            background: var(--color-hover) !important;
             color: #ffffff !important;
           }
         }
 
-        // ── 二级 sub-menu 标题（有三级子项）──
         :deep(.level-2-submenu > .el-sub-menu__title) {
-          font-size: 13px;
+          font-size: 14px;
           font-weight: 500;
-          color: #69b1ff;
-          padding-left: 30px !important;
+          color: #d4e6f1;
+          padding-left: 32px !important;
 
           .el-icon {
-            color: #69b1ff;
-            font-size: 13px;
+            color: #d4e6f1;
+            font-size: 14px;
           }
 
           &:hover {
-            background: linear-gradient(90deg, rgba(105, 177, 255, 0.12), transparent 80%) !important;
-            color: #91caff !important;
+            background: rgba(255, 255, 255, 0.08) !important;
+            color: #ffffff !important;
           }
         }
 
-        // ── 二级菜单项（无三级子项，如"历史数据"）──
         :deep(.level-2-item) {
-          font-size: 13px;
+          font-size: 14px;
           font-weight: 400;
-          color: #69b1ff;
-          padding-left: 30px !important;
+          color: #d4e6f1;
+          padding-left: 32px !important;
 
           &:hover {
-            background: linear-gradient(90deg, rgba(24, 144, 255, 0.25), transparent 80%) !important;
+            background: rgba(255, 255, 255, 0.08) !important;
             color: #ffffff !important;
           }
 
           &.is-active {
-            background: linear-gradient(90deg, rgba(24, 144, 255, 0.35), transparent 85%) !important;
-            color: #91caff !important;
+            background: var(--color-hover) !important;
+            color: #ffffff !important;
             font-weight: 600;
           }
         }
 
-        // ── 三级菜单项 ──
         :deep(.level-3-item) {
-          font-size: 12.5px;
+          font-size: 13px;
           font-weight: 400;
-          color: #91caff;
+          color: #c5d6e0;
           padding-left: 48px !important;
 
           &:hover {
-            background: linear-gradient(90deg, rgba(54, 207, 201, 0.2), transparent 80%) !important;
+            background: rgba(255, 255, 255, 0.08) !important;
             color: #ffffff !important;
           }
 
           &.is-active {
-            background: linear-gradient(90deg, rgba(54, 207, 201, 0.28), transparent 85%) !important;
-            color: #b5f5ec !important;
+            background: var(--color-hover) !important;
+            color: #ffffff !important;
             font-weight: 600;
           }
         }
 
-        // ── 箭头颜色 ──
         :deep(.el-sub-menu__icon-arrow) {
-          color: #4d8fcc;
+          color: #b0c6d3;
         }
 
-        // ── 二级展开背景 ──
         :deep(.el-menu--inline) {
-          background: linear-gradient(180deg, #001428 0%, #000b1a 100%);
+          background: #154463;
         }
 
-        // ── 三级展开背景 ──
         :deep(.el-menu--inline .el-menu--inline) {
-          background: linear-gradient(180deg, #000a14 0%, #00060e 100%);
+          background: #123a55;
         }
       }
     }
     
     .main-content {
-      background: #f0f2f5;
+      background: var(--color-bg-page);
       overflow-y: auto;
+      padding: 24px;
     }
   }
 }
@@ -533,26 +510,26 @@ const handleCommand = (command) => {
 // 抽屉菜单继承侧边栏深色风格
 :global(.drawer-menu) {
   height: 100%;
-  background: linear-gradient(180deg, #001d3d 0%, #000e1f 100%) !important;
+  background: var(--color-primary) !important;
   border-right: none;
 
   .el-menu-item,
   .el-sub-menu__title {
-    color: #e8f4ff;
+    color: #ebf5fb;
 
     &:hover {
-      background: rgba(24, 144, 255, 0.15) !important;
+      background: var(--color-hover) !important;
       color: #fff !important;
     }
 
     &.is-active {
-      background: rgba(24, 144, 255, 0.25) !important;
-      color: #fff !important;
+      background: var(--color-hover) !important;
+      color: #ffffff !important;
     }
   }
 
   .el-menu--inline {
-    background: rgba(0, 0, 0, 0.2) !important;
+    background: #154463 !important;
   }
 }
 </style>

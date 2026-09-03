@@ -173,17 +173,12 @@
         </el-form-item>
       </el-form>
 
-      <div class="dual-scroll-wrapper">
-        <div ref="topScrollRef" class="dual-scroll-track dual-scroll-top" @scroll="onTopScroll">
-          <div ref="topScrollInnerRef" class="dual-scroll-inner"></div>
-        </div>
       <el-table
-        ref="tableRef"
         v-loading="loading"
-        :data="rows"
+        :data="pagedRows"
         border
         stripe
-        max-height="calc(100vh - 260px)"
+        max-height="60vh"
       >
         <el-table-column prop="registrationId" label="项目编号" width="90" align="center" />
         <el-table-column prop="projectName" label="项目名称" min-width="180" show-overflow-tooltip />
@@ -239,6 +234,17 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div v-if="rows.length > 0" class="list-footer">
+        <span>共 {{ rows.length }} 条反馈记录</span>
+        <el-pagination
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          :total="rows.length"
+          :page-sizes="pageSizes"
+          :background="true"
+          layout="total, sizes, prev, pager, next, jumper"
+        />
       </div>
 
       <el-empty v-if="!loading && rows.length === 0" description="暂无反馈数据" />
@@ -364,7 +370,7 @@
 </template>
 
 <script setup>
-import { onMounted, onBeforeUnmount, reactive, ref, nextTick } from 'vue'
+import { onMounted, reactive, ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getCurrentCompetitionId } from '@/utils/competition'
 import {
@@ -383,6 +389,17 @@ const saving = ref(false)
 const publishing = ref(false)
 const publishingRegistrationId = ref(null)
 const rows = ref([])
+const currentPage = ref(1)
+const pageSize = ref(20)
+const pageSizes = [10, 20, 50, 100]
+const pagedRows = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return rows.value.slice(start, start + pageSize.value)
+})
+watch(rows, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / pageSize.value) || 1)
+  if (currentPage.value > maxPage) currentPage.value = maxPage
+})
 const currentCompetitionId = ref(null)
 const groupTypeOptions = ref([])
 const availableGroupCodes = ref([])
@@ -488,6 +505,7 @@ const loadData = async () => {
       throw new Error(res.message || '加载反馈失败')
     }
     rows.value = res.data || []
+    currentPage.value = 1
   } catch (error) {
     console.error('加载专家反馈失败:', error)
     ElMessage.error(error.message || '加载失败')
@@ -752,57 +770,9 @@ const handleExport = async () => {
   }
 }
 
-// 双向滚动轨同步
-const tableRef = ref(null)
-const topScrollRef = ref(null)
-const topScrollInnerRef = ref(null)
-let tableBodyEl = null
-let isSyncingTop = false
-let isSyncingTable = false
-let scrollResizeObserver = null
-
-const getTableBodyEl = () => tableRef.value?.$el?.querySelector('.el-scrollbar__wrap')
-
-const onTopScroll = () => {
-  if (isSyncingTable) return
-  isSyncingTop = true
-  const el = getTableBodyEl()
-  if (el) el.scrollLeft = topScrollRef.value.scrollLeft
-  isSyncingTop = false
-}
-
-const onTableBodyScroll = () => {
-  if (isSyncingTop) return
-  isSyncingTable = true
-  if (topScrollRef.value) topScrollRef.value.scrollLeft = tableBodyEl.scrollLeft
-  isSyncingTable = false
-}
-
-const updateTopScrollWidth = () => {
-  const el = getTableBodyEl()
-  if (el && topScrollInnerRef.value) {
-    topScrollInnerRef.value.style.width = el.scrollWidth + 'px'
-  }
-}
-
-const initDualScroll = () => {
-  tableBodyEl = getTableBodyEl()
-  if (!tableBodyEl) return
-  tableBodyEl.addEventListener('scroll', onTableBodyScroll)
-  updateTopScrollWidth()
-  scrollResizeObserver = new ResizeObserver(updateTopScrollWidth)
-  scrollResizeObserver.observe(tableBodyEl)
-}
-
-onBeforeUnmount(() => {
-  if (tableBodyEl) tableBodyEl.removeEventListener('scroll', onTableBodyScroll)
-  if (scrollResizeObserver) scrollResizeObserver.disconnect()
-})
-
 onMounted(() => {
   loadFilterOptions()
   loadData()
-  nextTick(() => { initDualScroll() })
 })
 </script>
 
@@ -934,32 +904,12 @@ onMounted(() => {
   }
 }
 
-.dual-scroll-wrapper {
-  position: relative;
-  :deep(.el-scrollbar__bar.is-vertical),
-  :deep(.el-scrollbar__bar.is-vertical:hover) {
-    width: 10px !important;
-    opacity: 1 !important;
-    right: 0;
-  }
-  :deep(.el-scrollbar__bar.is-vertical .el-scrollbar__thumb) {
-    background: #6b7280;
-    border-radius: 5px;
-    opacity: 1 !important;
-    &:hover { background: #374151; }
-  }
+.list-footer {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
 }
-
-.dual-scroll-track {
-  overflow-x: auto;
-  overflow-y: hidden;
-  width: 100%;
-  &::-webkit-scrollbar { height: 8px; }
-  &::-webkit-scrollbar-track { background: #f5f5f5; border-radius: 4px; }
-  &::-webkit-scrollbar-thumb { background: #c0c4cc; border-radius: 4px;
-    &:hover { background: #909399; }
-  }
-}
-.dual-scroll-top { margin-bottom: 2px; }
-.dual-scroll-inner { height: 1px; min-width: 100%; }
 </style>

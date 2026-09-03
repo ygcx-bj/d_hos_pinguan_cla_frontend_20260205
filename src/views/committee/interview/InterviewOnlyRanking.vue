@@ -77,10 +77,11 @@
       </template>
 
       <el-table
-        :data="filteredRows"
+        :data="pagedRows"
         v-loading="loading"
         border
         stripe
+        max-height="60vh"
         style="width: 100%"
       >
         <!-- 排名 -->
@@ -184,8 +185,16 @@
       <div v-if="!loading && filteredRows.length === 0" style="padding: 20px 0">
         <el-empty description="暂无排名数据，请先触发算分计算" />
       </div>
-      <div v-if="filteredRows.length > 0" style="padding: 8px 0; color: #909399; font-size: 13px">
-        共 {{ filteredRows.length }} 条
+      <div v-if="filteredRows.length > 0" class="list-footer">
+        <span>共 {{ filteredRows.length }} 条</span>
+        <el-pagination
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          :total="filteredRows.length"
+          :page-sizes="pageSizes"
+          :background="true"
+          layout="total, sizes, prev, pager, next, jumper"
+        />
       </div>
     </el-card>
 
@@ -209,7 +218,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { QuestionFilled } from '@element-plus/icons-vue'
 import { getRankings } from '@/api/shortlist'
@@ -267,6 +276,18 @@ const filteredRows = computed(() => {
   return list
 })
 
+const currentPage = ref(1)
+const pageSize = ref(20)
+const pageSizes = [10, 20, 50, 100]
+const pagedRows = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return filteredRows.value.slice(start, start + pageSize.value)
+})
+watch(filteredRows, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / pageSize.value) || 1)
+  if (currentPage.value > maxPage) currentPage.value = maxPage
+})
+
 async function loadData() {
   if (!competitionId.value) { ElMessage.warning('请先选择赛事'); return }
   loading.value = true
@@ -279,6 +300,7 @@ async function loadData() {
     } else {
       rows.value = []
     }
+    currentPage.value = 1
   } catch (e) {
     console.error(e)
     ElMessage.error('加载失败')
@@ -296,10 +318,14 @@ function handleCompute() {
   })
 }
 
-function applyFilter() { loadData() }
+function applyFilter() {
+  currentPage.value = 1
+  loadData()
+}
 function resetFilter() {
   filterGroupType.value = ''
   filterKeyword.value = ''
+  currentPage.value = 1
   loadData()
 }
 
@@ -340,4 +366,12 @@ onMounted(loadData)
 .score-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; }
 .score-label { color: #909399; font-size: 11px; white-space: nowrap; }
 .score-val { font-weight: 600; }
+.list-footer {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
 </style>
