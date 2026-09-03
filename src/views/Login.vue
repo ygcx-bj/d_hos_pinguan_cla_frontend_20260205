@@ -1,78 +1,66 @@
 <template>
   <div class="login-container">
-    <div class="login-brand">
-      <div class="brand-mark">QCC</div>
-      <h1>浙江省医院品管大赛平台</h1>
-    </div>
-    <div class="login-panel">
-      <div class="login-box">
-        <div class="login-header">
-          <h2>账号登录</h2>
-          <p>请使用手机号和密码登录</p>
-        </div>
-        
-        <el-form
-          ref="formRef"
-          :model="form"
-          :rules="rules"
-          class="login-form"
-          label-width="0"
-        >
-          <el-form-item prop="phone">
-            <el-input
-              ref="phoneInputRef"
-              v-model="form.phone"
-              placeholder="请输入手机号"
-              size="large"
-              prefix-icon="Phone"
-              maxlength="11"
-            />
-          </el-form-item>
-          
-          <el-form-item prop="password">
-            <el-input
-              v-model="form.password"
-              type="password"
-              placeholder="请输入密码"
-              size="large"
-              prefix-icon="Lock"
-              show-password
-              @keyup.enter="handleLogin"
-            />
-          </el-form-item>
-
-          <div class="login-options">
-            <el-checkbox v-model="rememberPhone">记住账号</el-checkbox>
-          </div>
-          
-          <el-form-item>
-            <el-button
-              type="primary"
-              size="large"
-              style="width: 100%"
-              :loading="loading"
-              @click="handleLogin"
-            >
-              登录
-            </el-button>
-          </el-form-item>
-
-          <div class="login-footer">
-            <el-link type="primary" @click="goToRegister">
-              还没有账号？立即注册
-            </el-link>
-            <el-link type="info" @click="handleForgotPassword">
-              忘记密码？
-            </el-link>
-          </div>
-
-          <div class="login-extra">
-            <el-link type="primary" underline="never" @click="showGuidePdf = true">
-              报名系统操作说明
-            </el-link>
-          </div>
-        </el-form>
+    <div class="login-box">
+      <div class="login-header">
+        <h1>浙江省医院品管大赛平台</h1>
       </div>
+      
+      <el-form
+        ref="formRef"
+        :model="form"
+        :rules="rules"
+        class="login-form"
+        label-width="0"
+      >
+        <el-form-item prop="phone">
+          <el-input
+            v-model="form.phone"
+            placeholder="请输入手机号"
+            size="large"
+            prefix-icon="Phone"
+            maxlength="11"
+          />
+        </el-form-item>
+        
+        <el-form-item prop="password">
+          <el-input
+            v-model="form.password"
+            type="password"
+            placeholder="请输入密码"
+            size="large"
+            prefix-icon="Lock"
+            show-password
+            @keyup.enter="handleLogin"
+          />
+        </el-form-item>
+        
+        <el-form-item>
+          <el-button
+            type="primary"
+            size="large"
+            style="width: 100%"
+            :loading="loading"
+            @click="handleLogin"
+          >
+            登录
+          </el-button>
+        </el-form-item>
+
+        <div class="login-footer">
+          <el-link type="primary" @click="goToRegister">
+            还没有账号？立即注册
+          </el-link>
+          <el-link type="info" @click="handleForgotPassword">
+            忘记密码？
+          </el-link>
+        </div>
+
+        <div class="login-extra">
+          <el-link type="info" underline="never" style="color: #67b3e8;" @click="showGuidePdf = true">
+            📄 报名系统操作说明
+          </el-link>
+        </div>
+      </el-form>
     </div>
   </div>
 
@@ -142,7 +130,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, nextTick } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { ElMessage } from 'element-plus'
@@ -156,26 +144,16 @@ const router = useRouter()
 const userStore = useUserStore()
 
 // 页面加载时检查token是否过期
-const REMEMBER_PHONE_KEY = 'login_remembered_phone'
-
 onMounted(() => {
   if (userStore.isLoggedIn && userStore.isTokenExpired()) {
     console.warn('⚠️ 检测到token已过期，清除登录状态')
     userStore.logout()
     ElMessage.warning('登录已过期，请重新登录')
   }
-  const saved = localStorage.getItem(REMEMBER_PHONE_KEY)
-  if (saved) {
-    form.phone = saved
-    rememberPhone.value = true
-  }
-  nextTick(() => phoneInputRef.value?.focus?.())
 })
 
 const formRef = ref(null)
-const phoneInputRef = ref(null)
 const loading = ref(false)
-const rememberPhone = ref(true)
 
 const form = reactive({
   phone: '',
@@ -234,11 +212,6 @@ const handleLogin = async () => {
     const res = await loginWithPassword({ phone: form.phone, password: form.password })
 
     if (res.success && res.data) {
-      if (rememberPhone.value) {
-        localStorage.setItem(REMEMBER_PHONE_KEY, form.phone)
-      } else {
-        localStorage.removeItem(REMEMBER_PHONE_KEY)
-      }
       userStore.setUserInfo(res.data)
       ElMessage.success('登录成功')
 
@@ -297,91 +270,63 @@ const downloadGuidePdf = () => {
 <style scoped lang="scss">
 .login-container {
   display: flex;
+  justify-content: center;
+  align-items: center;
   min-height: 100vh;
-  background: var(--color-bg-page);
-
-  .login-brand {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 64px 56px;
-    background: linear-gradient(160deg, var(--color-primary) 0%, var(--color-hover) 100%);
-    color: #fff;
-
-    .brand-mark {
-      width: 56px;
-      height: 56px;
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.16);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: 1px;
-      margin-bottom: 24px;
-    }
-
-    h1 {
-      font-size: 28px;
-      font-weight: 700;
-      color: #fff;
-      margin: 0;
-      line-height: 1.3;
-    }
-  }
-
-  .login-panel {
-    width: 520px;
-    max-width: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 48px 56px;
-    background: var(--color-bg-card);
-  }
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  padding: 16px;
+  box-sizing: border-box;
 
   .login-box {
-    width: 100%;
+    width: 420px;
+    max-width: 100%;
+    padding: 40px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
 
     .login-header {
+      text-align: center;
       margin-bottom: 32px;
 
-      h2 {
-        font-size: 20px;
-        font-weight: 700;
-        color: var(--color-text-primary);
-        margin: 0 0 8px;
-      }
-
-      p {
+      h1 {
+        font-size: 24px;
+        font-weight: 600;
+        color: #333;
         margin: 0;
-        font-size: 13px;
-        color: var(--color-text-secondary);
       }
-    }
-
-    .login-options {
-      margin: -8px 0 16px;
     }
 
     .login-form {
+      :deep(.el-button--primary) {
+        --el-button-bg-color: #409eff;
+        --el-button-border-color: #409eff;
+        --el-button-hover-bg-color: #66b1ff;
+        --el-button-hover-border-color: #66b1ff;
+        --el-button-active-bg-color: #3a8ee6;
+        --el-button-active-border-color: #3a8ee6;
+        height: 40px;
+      }
+
+      :deep(.el-link--primary) {
+        --el-link-text-color: #409eff;
+        --el-link-hover-text-color: #66b1ff;
+      }
+
       .login-footer {
         display: flex;
         justify-content: space-between;
-        margin-top: 8px;
+        margin-top: 16px;
       }
       .login-extra {
         display: flex;
         flex-direction: column;
         align-items: center;
         gap: 6px;
-        margin-top: 16px;
+        margin-top: 12px;
       }
     }
   }
-
 }
 
 .pdf-scroll-wrap {
@@ -399,22 +344,21 @@ const downloadGuidePdf = () => {
   font-size: 14px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 480px) {
   .login-container {
-    flex-direction: column;
+    align-items: flex-start;
+    padding-top: 40px;
 
-    .login-brand {
-      padding: 32px 24px;
-      min-height: 180px;
+    .login-box {
+      padding: 28px 20px;
 
-      h1 {
-        font-size: 20px;
+      .login-header {
+        margin-bottom: 24px;
+
+        h1 {
+          font-size: 20px;
+        }
       }
-    }
-
-    .login-panel {
-      width: 100%;
-      padding: 32px 24px 24px;
     }
   }
 }
