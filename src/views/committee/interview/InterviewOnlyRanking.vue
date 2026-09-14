@@ -1,5 +1,6 @@
 <template>
-  <div class="interview-only-ranking">
+  <div class="page-fill interview-only-ranking">
+    <div class="page-fill-toolbar">
     <StageProgress />
 
     <!-- 操作区 -->
@@ -66,9 +67,10 @@
         </el-form-item>
       </el-form>
     </el-card>
+    </div>
 
     <!-- 排名列表 -->
-    <el-card shadow="hover">
+    <el-card shadow="hover" class="page-fill-card">
       <template #header>
         <div class="card-header">
           <span class="card-title">面谈标化得分 · 调整分列表</span>
@@ -76,12 +78,13 @@
         </div>
       </template>
 
+      <FillTableArea v-slot="{ height }">
       <el-table
         :data="pagedRows"
         v-loading="loading"
         border
         stripe
-        max-height="60vh"
+        :height="height"
         style="width: 100%"
       >
         <!-- 排名 -->
@@ -181,11 +184,12 @@
           </template>
         </el-table-column>
       </el-table>
+      </FillTableArea>
 
       <div v-if="!loading && filteredRows.length === 0" style="padding: 20px 0">
         <el-empty description="暂无排名数据，请先触发算分计算" />
       </div>
-      <div v-if="filteredRows.length > 0" class="list-footer">
+      <div v-if="filteredRows.length > 0" class="page-fill-footer list-footer">
         <span>共 {{ filteredRows.length }} 条</span>
         <el-pagination
           v-model:current-page="currentPage"
@@ -220,6 +224,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import FillTableArea from '@/components/FillTableArea.vue'
 import { QuestionFilled } from '@element-plus/icons-vue'
 import { getRankings } from '@/api/shortlist'
 import { useComputeRanking } from '@/composables/useComputeRanking'

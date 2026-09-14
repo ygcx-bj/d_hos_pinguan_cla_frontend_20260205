@@ -1,6 +1,6 @@
 <template>
-  <div class="reviewers-container">
-    <el-card>
+  <div class="page-fill reviewers-container">
+    <el-card class="page-fill-card">
       <template #header>
         <div style="display: flex; justify-content: space-between; align-items: center">
           <span style="font-weight: 600">评审专家管理</span>
@@ -12,7 +12,8 @@
       </template>
 
       <!-- 筛选条件 -->
-      <el-form :model="filters" :inline="true" style="margin-bottom: 20px">
+      <div class="page-fill-toolbar">
+      <el-form :model="filters" :inline="true" style="margin-bottom: 0">
         <el-form-item label="赛事">
           <el-select v-model="exportCompetitionId" placeholder="请选择赛事" clearable filterable style="width: 260px">
             <el-option
@@ -83,13 +84,16 @@
           </el-button>
         </el-form-item>
       </el-form>
+      </div>
 
       <!-- 评委列表 -->
+      <FillTableArea v-slot="{ height }">
       <el-table
         :data="pagedReviewers"
         border
         stripe
-        max-height="60vh"
+        :height="height"
+        style="width: 100%"
         v-loading="loading"
         @selection-change="handleSelectionChange"
       >
@@ -131,8 +135,9 @@
           </template>
         </el-table-column>
       </el-table>
+      </FillTableArea>
 
-      <div class="list-footer">
+      <div class="page-fill-footer list-footer">
         <span class="list-total">共 {{ reviewers.length }} 位评审专家</span>
         <el-pagination
           v-if="reviewers.length > 0"
@@ -324,6 +329,7 @@
 import { ref, reactive, onMounted, watch, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
+import FillTableArea from '@/components/FillTableArea.vue'
 import { getReviewers, createReviewer, updateReviewer, deleteReviewer, exportReviewers, downloadReviewerIdCards } from '@/api/review'
 import { setReviewerEnabled, batchDisableReviewers } from '@/api/admin'
 import { autocomplete, searchInstitutions } from '@/api/institution'
@@ -963,8 +969,6 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .reviewers-container {
-  padding: 20px;
-  
   :deep(.el-card__header) {
     padding: 16px 20px;
     border-bottom: 1px solid #ebeef5;

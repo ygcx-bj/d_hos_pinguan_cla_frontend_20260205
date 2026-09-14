@@ -1,6 +1,6 @@
 <template>
-  <div class="interview-group-page">
-<el-card>
+  <div class="page-fill interview-group-page">
+<el-card class="page-fill-card">
       <template #header>
         <div class="card-header">
           <span>面谈分组（仅进阶组）</span>
@@ -8,7 +8,8 @@
       </template>
       
       <!-- 面谈池视图 -->
-      <div>
+      <div class="page-fill-inner">
+        <div class="page-fill-toolbar">
         <el-form :inline="true" :model="filters" class="filter-form">
           <el-form-item label="医疗机构">
             <el-input
@@ -77,12 +78,15 @@
         >
           暂无进阶组待分组数据
         </el-alert>
+        </div>
         
+        <FillTableArea v-slot="{ height }">
           <el-table
             v-loading="loading"
             :data="poolData"
             border
-            max-height="60vh"
+            :height="height"
+            style="width: 100%"
             @selection-change="handleSelectionChange"
           >
           <el-table-column type="selection" width="55" />
@@ -133,9 +137,10 @@
             </template>
           </el-table-column>
           </el-table>
+        </FillTableArea>
 
         <!-- 分页器 -->
-        <div v-if="showPagination" class="pagination-container">
+        <div v-if="showPagination" class="page-fill-footer pagination-container">
           <el-pagination
             v-model:current-page="currentPage"
             v-model:page-size="pageSize"
@@ -401,6 +406,7 @@ import { getRegistration } from '@/api/registration'
 import { getDictionaryByType } from '@/api/dictionary'
 import { downloadMaterial } from '@/api/material'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
+import FillTableArea from '@/components/FillTableArea.vue'
 import { getCurrentCompetitionId, getCurrentCompetitionIdSync } from '@/utils/competition'
 import { useCompetitionGroupPrefixes } from '@/composables/useCompetitionGroupPrefixes'
 import dayjs from 'dayjs'

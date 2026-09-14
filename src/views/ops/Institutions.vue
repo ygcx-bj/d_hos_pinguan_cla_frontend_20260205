@@ -1,6 +1,6 @@
 <template>
-  <div class="institutions-page">
-    <el-card>
+  <div class="page-fill institutions-page">
+    <el-card class="page-fill-card">
       <template #header>
         <div class="card-header">
           <span>机构管理</span>
@@ -22,6 +22,7 @@
       </template>
 
       <!-- 搜索栏 -->
+      <div class="page-fill-toolbar">
       <el-form :inline="true" class="search-form" @submit.prevent="handleSearch">
         <el-form-item label="机构名称">
           <el-input
@@ -37,8 +38,10 @@
           <el-button @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
+      </div>
 
-      <el-table v-loading="loading" :data="institutions" border>
+      <FillTableArea v-slot="{ height }">
+      <el-table v-loading="loading" :data="institutions" border :height="height" style="width: 100%">
         <el-table-column prop="name" label="机构名称" />
         <el-table-column prop="code" label="机构编号" />
         <el-table-column prop="level" label="机构等级" width="120">
@@ -66,9 +69,10 @@
           </template>
         </el-table-column>
       </el-table>
+      </FillTableArea>
 
       <!-- 分页器 -->
-      <div v-if="showPagination" class="pagination-container">
+      <div v-if="showPagination" class="page-fill-footer pagination-container">
         <el-pagination
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
@@ -132,6 +136,7 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores/user'
+import FillTableArea from '@/components/FillTableArea.vue'
 import {
   getInstitutions,
   createInstitution as createInstitutionApi,
@@ -288,8 +293,6 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .institutions-page {
-  padding: 20px;
-  
   .card-header {
     display: flex;
     justify-content: space-between;

@@ -382,7 +382,10 @@ const handleCommand = (command) => {
   }
   
   .content-container {
+    flex: 1;
+    min-height: 0;
     height: calc(100vh - 56px);
+    overflow: hidden;
     
     .sidebar {
       background: var(--color-primary);
@@ -500,9 +503,24 @@ const handleCommand = (command) => {
     }
     
     .main-content {
+      flex: 1;
+      min-height: 0;
       background: var(--color-bg-page);
-      overflow-y: auto;
+      overflow: hidden;
       padding: 24px;
+      display: flex;
+      flex-direction: column;
+
+      > * {
+        flex: 1;
+        min-height: 0;
+        min-width: 0;
+        overflow-y: auto;
+      }
+
+      > .page-fill {
+        overflow: hidden;
+      }
     }
   }
 }

@@ -1,13 +1,14 @@
 <template>
-  <div class="registration-page">
+  <div class="page-fill registration-page">
     <!-- 跑马灯 -->
-<el-card>
+<el-card class="page-fill-card">
       <template #header>
         <div class="card-header">
           <span>项目分组</span>
         </div>
       </template>
       
+      <div class="page-fill-toolbar">
       <el-form :inline="true" :model="filters" class="filter-form">
         <el-form-item label="医疗机构">
           <el-input
@@ -130,12 +131,15 @@
       >
         暂无报名数据。请确保：1) 已创建赛事 2) 有参赛者报名 3) 筛选条件正确
       </el-alert>
-      
+      </div>
+
+      <FillTableArea v-slot="{ height }">
         <el-table
           v-loading="loading"
           :data="registrations"
           border
-          max-height="60vh"
+          :height="height"
+          style="width: 100%"
           @selection-change="handleSelectionChange"
         >
         <el-table-column type="selection" width="55" />
@@ -191,9 +195,10 @@
           </template>
         </el-table-column>
         </el-table>
+      </FillTableArea>
 
       <!-- 分页器 -->
-      <div v-if="showPagination" class="pagination-container">
+      <div v-if="showPagination" class="page-fill-footer pagination-container">
         <el-pagination
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
@@ -491,6 +496,7 @@ import { getRegistration } from '@/api/registration'
 import { getDictionaryByType } from '@/api/dictionary'
 import { downloadMaterial } from '@/api/material'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
+import FillTableArea from '@/components/FillTableArea.vue'
 import { getCurrentCompetitionId, getCurrentCompetitionIdSync } from '@/utils/competition'
 import { useCompetitionGroupPrefixes } from '@/composables/useCompetitionGroupPrefixes'
 import dayjs from 'dayjs'

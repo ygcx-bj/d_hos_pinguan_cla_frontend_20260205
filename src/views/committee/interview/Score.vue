@@ -1,6 +1,6 @@
 <template>
-  <div class="score-page">
-    <el-card class="score-card">
+  <div class="page-fill score-page">
+    <el-card class="page-fill-card score-card">
       <template #header>
         <div class="card-header">
           <span>面谈专家打分列表</span>
@@ -21,13 +21,14 @@
         </div>
       </template>
       
+      <FillTableArea v-slot="{ height }">
         <el-table
           v-loading="loading"
           :data="pagedScores"
           border
           stripe
           style="width: 100%"
-          max-height="60vh"
+          :height="height"
         >
         <el-table-column prop="registrationId" label="项目编号" width="80" align="center" />
         <el-table-column label="决赛顺序" width="80" align="center">
@@ -92,8 +93,9 @@
           </template>
         </el-table-column>
         </el-table>
+      </FillTableArea>
 
-      <div v-if="scores.length > 0" class="list-footer">
+      <div v-if="scores.length > 0" class="page-fill-footer list-footer">
         <span class="score-count-bar">共 {{ scores.length }} 条评委评分记录</span>
         <el-pagination
           v-model:current-page="currentPage"
@@ -158,6 +160,7 @@ import { getInterviewScores, returnScore } from '@/api/review'
 import { getCurrentCompetitionId } from '@/utils/competition'
 import { flattenScoreListRows } from '@/utils/scoreListFlatten'
 import { useUserStore } from '@/stores/user'
+import FillTableArea from '@/components/FillTableArea.vue'
 import * as XLSX from 'xlsx'
 import dayjs from 'dayjs'
 
@@ -338,8 +341,6 @@ onMounted(() => {
 }
 
 .score-page {
-  padding: 20px;
-
   .score-card {
     :deep(.el-card__header) { padding: 10px 16px; }
     :deep(.el-card__body) { padding: 12px 16px; }

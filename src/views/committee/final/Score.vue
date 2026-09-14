@@ -1,8 +1,8 @@
 <template>
-  <div class="score-page">
-    <StageProgress simple />
+  <div class="page-fill score-page">
+    <StageProgress simple class="page-fill-toolbar" />
 
-    <el-card v-loading="loading">
+    <el-card v-loading="loading" class="page-fill-card">
       <template #header>
         <div class="card-header">
           <span>现场打分汇总</span>
@@ -28,6 +28,7 @@
       </template>
 
       <!-- 统计摘要 -->
+      <div class="page-fill-toolbar">
       <el-row :gutter="12" class="summary-row">
         <el-col :span="6">
           <div class="stat-card">
@@ -54,8 +55,10 @@
           </div>
         </el-col>
       </el-row>
+      </div>
 
-      <el-table :data="pagedScores" border stripe max-height="60vh">
+      <FillTableArea v-slot="{ height }">
+      <el-table :data="pagedScores" border stripe :height="height" style="width: 100%">
         <el-table-column prop="sessionCode" label="专场" min-width="180" show-overflow-tooltip />
         <el-table-column prop="sessionOrder" label="顺序" width="60" align="center" />
         <el-table-column prop="projectName" label="项目名称" min-width="180" show-overflow-tooltip />
@@ -96,8 +99,9 @@
           </template>
         </el-table-column>
       </el-table>
+      </FillTableArea>
 
-      <div v-if="scores.length > 0" class="list-footer">
+      <div v-if="scores.length > 0" class="page-fill-footer list-footer">
         <span>共 {{ scores.length }} 条现场打分记录</span>
         <el-pagination
           v-model:current-page="currentPage"
@@ -169,6 +173,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getCurrentCompetitionId, getCurrentCompetitionIdSync } from '@/utils/competition'
 import { getFinalScores, getFinalSessions } from '@/api/admin'
+import FillTableArea from '@/components/FillTableArea.vue'
 
 const competitionId = ref(getCurrentCompetitionIdSync())
 
@@ -238,7 +243,6 @@ onMounted(async () => {
 
 <style scoped lang="scss">
 .score-page {
-  padding: 20px;
 }
 
 .card-header {

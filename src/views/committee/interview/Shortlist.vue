@@ -1,5 +1,6 @@
 <template>
-  <div class="shortlist-management">
+  <div class="page-fill shortlist-management">
+    <div class="page-fill-toolbar">
     <!-- 赛事进度条 -->
     <StageProgress />
 
@@ -339,9 +340,10 @@
         </div>
       </div>
     </el-card>
+    </div>
 
     <!-- 项目列表 -->
-    <el-card shadow="hover">
+    <el-card shadow="hover" class="page-fill-card">
       <template #header>
         <div class="card-header">
           <span class="card-title">{{ stageShortlistTitle }} · 调整分与操作</span>
@@ -361,6 +363,7 @@
         暂无排名数据，请先触发算分计算
       </el-alert>
 
+      <FillTableArea v-slot="{ height }">
       <el-table
         :data="pagedProjects"
         border
@@ -368,7 +371,7 @@
         v-loading="loading"
         :row-class-name="getRowClassName"
         style="width: 100%"
-        max-height="60vh"
+        :height="height"
       >
         <!-- 排名 irank -->
         <el-table-column width="90" align="center" fixed>
@@ -567,8 +570,9 @@
           </template>
         </el-table-column>
       </el-table>
+      </FillTableArea>
 
-      <div class="pagination-container">
+      <div class="page-fill-footer pagination-container">
         <el-pagination
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
@@ -1029,6 +1033,7 @@
 <script setup>
 import { ref, computed, onMounted, reactive, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import FillTableArea from '@/components/FillTableArea.vue'
 import { Search, QuestionFilled } from '@element-plus/icons-vue'
 import {
   getRankings,
@@ -2174,7 +2179,6 @@ onMounted(async () => {
 
 <style scoped>
 .shortlist-management {
-  padding: 20px;
 }
 
 .config-collapse-card {

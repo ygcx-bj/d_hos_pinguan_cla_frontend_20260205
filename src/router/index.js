@@ -9,6 +9,12 @@ const routes = [
     meta: { title: '登录 - 浙江省品管大赛' }
   },
   {
+    path: '/sso',
+    name: 'Sso',
+    component: () => import('@/views/Sso.vue'),
+    meta: { title: '单点登录 - 浙江省品管大赛', public: true }
+  },
+  {
     path: '/mobile-qr',
     name: 'MobileQr',
     component: () => import('@/views/MobileQr.vue'),

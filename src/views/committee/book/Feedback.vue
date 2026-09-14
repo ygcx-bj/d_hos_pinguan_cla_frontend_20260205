@@ -1,6 +1,6 @@
 <template>
-  <div class="feedback-page">
-<el-card class="feedback-card">
+  <div class="page-fill feedback-page">
+<el-card class="page-fill-card feedback-card">
       <template #header>
         <div class="card-header">
           <span>专家意见反馈</span>
@@ -103,6 +103,7 @@
         </div>
       </template>
 
+      <div class="page-fill-toolbar">
       <el-form :inline="true" :model="filters" class="filter-form">
         <el-form-item label="医疗机构">
           <el-input
@@ -172,13 +173,16 @@
           <el-button @click="resetFilters">重置</el-button>
         </el-form-item>
       </el-form>
+      </div>
 
+      <FillTableArea v-slot="{ height }">
       <el-table
         v-loading="loading"
         :data="pagedRows"
         border
         stripe
-        max-height="60vh"
+        :height="height"
+        style="width: 100%"
       >
         <el-table-column prop="registrationId" label="项目编号" width="90" align="center" />
         <el-table-column prop="projectName" label="项目名称" min-width="180" show-overflow-tooltip />
@@ -234,8 +238,9 @@
           </template>
         </el-table-column>
       </el-table>
+      </FillTableArea>
 
-      <div v-if="rows.length > 0" class="list-footer">
+      <div v-if="rows.length > 0" class="page-fill-footer list-footer">
         <span>共 {{ rows.length }} 条反馈记录</span>
         <el-pagination
           v-model:current-page="currentPage"
@@ -372,6 +377,7 @@
 <script setup>
 import { onMounted, reactive, ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import FillTableArea from '@/components/FillTableArea.vue'
 import { getCurrentCompetitionId } from '@/utils/competition'
 import {
   getProjectFeedback,

@@ -1,6 +1,6 @@
 <template>
-  <div class="dictionaries-page">
-    <el-card>
+  <div class="page-fill dictionaries-page">
+    <el-card class="page-fill-card">
       <template #header>
         <div class="card-header">
           <span>字典管理</span>
@@ -10,14 +10,17 @@
         </div>
       </template>
       
+      <div class="page-fill-toolbar">
       <el-tabs v-model="activeType" @tab-change="loadData">
         <el-tab-pane label="主题类型" name="subject_type" />
         <el-tab-pane label="运用手法" name="method" />
         <el-tab-pane label="改善就医感受" name="experience_improve" />
         <el-tab-pane label="医疗质量安全" name="quality_topic" />
       </el-tabs>
-      
-      <el-table :data="dictionaries" border>
+      </div>
+
+      <FillTableArea v-slot="{ height }">
+      <el-table :data="dictionaries" border :height="height" style="width: 100%">
         <el-table-column prop="code" label="编码" />
         <el-table-column prop="label" label="名称" />
         <el-table-column prop="type" label="类型" />
@@ -33,6 +36,7 @@
           </template>
         </el-table-column>
       </el-table>
+      </FillTableArea>
     </el-card>
     
     <!-- 新建/编辑对话框 -->
@@ -82,6 +86,7 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import FillTableArea from '@/components/FillTableArea.vue'
 import {
   getDictionaryByType,
   createDictionary as createDictionaryApi,
@@ -183,8 +188,6 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .dictionaries-page {
-  padding: 20px;
-  
   .card-header {
     display: flex;
     justify-content: space-between;

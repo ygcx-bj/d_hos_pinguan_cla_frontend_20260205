@@ -1,12 +1,13 @@
 <template>
-  <div class="ops-registrations-page">
-    <el-card>
+  <div class="page-fill ops-registrations-page">
+    <el-card class="page-fill-card">
       <template #header>
         <div class="card-header">
           <span>报名列表管理</span>
         </div>
       </template>
       
+      <div class="page-fill-toolbar">
       <el-form :inline="true" :model="filters" class="filter-form">
         <el-form-item label="赛事">
           <el-select v-model="filters.competitionId" placeholder="全部" clearable style="width: 200px" @change="loadRegistrations">
@@ -165,12 +166,15 @@
       >
         当前赛事暂无报名数据，请检查：1) 是否有参赛者报名 2) 筛选条件是否正确
       </el-alert>
-      
+      </div>
+
+      <FillTableArea v-slot="{ height }">
       <el-table
         v-loading="loading"
         :data="registrations"
         border
-        style="margin-top: 20px"
+        :height="height"
+        style="width: 100%"
       >
         <el-table-column prop="id" label="项目编号" width="100" align="center" />
         <el-table-column prop="projectName" label="项目名称" min-width="200" />
@@ -244,19 +248,19 @@
           </template>
         </el-table-column>
       </el-table>
-      
-      <!-- 分页 -->
+      </FillTableArea>
+
+      <div v-if="total > 0" class="page-fill-footer">
       <el-pagination
-        v-if="total > 0"
         v-model:current-page="currentPage"
         v-model:page-size="pageSize"
         :total="total"
         :page-sizes="[10, 20, 50, 100]"
         layout="total, sizes, prev, pager, next, jumper"
-        style="margin-top: 20px; justify-content: center"
         @size-change="currentPage = 1; loadRegistrations()"
         @current-change="loadRegistrations"
       />
+      </div>
     </el-card>
     
     <!-- 详情弹窗 -->
@@ -478,6 +482,7 @@ import { filterRegistrations, deleteRegistration } from '@/api/admin'
 import { getRegistration, returnRegistration } from '@/api/registration'
 import { downloadMaterial } from '@/api/material'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
+import FillTableArea from '@/components/FillTableArea.vue'
 import { getCompetitions } from '@/api/competition'
 import { getCurrentCompetitionId } from '@/utils/competition'
 import dayjs from 'dayjs'
@@ -819,8 +824,6 @@ onMounted(async () => {
 
 <style scoped lang="scss">
 .ops-registrations-page {
-  padding: 20px;
-  
   .card-header {
     display: flex;
     align-items: center;

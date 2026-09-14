@@ -33,6 +33,23 @@
             @keyup.enter="handleLogin"
           />
         </el-form-item>
+
+        <el-form-item prop="captchaCode">
+          <div class="captcha-row">
+            <el-input
+              v-model="form.captchaCode"
+              placeholder="请输入验证码"
+              size="large"
+              prefix-icon="Key"
+              maxlength="4"
+              @keyup.enter="handleLogin"
+            />
+            <button type="button" class="captcha-btn" title="点击刷新验证码" @click="refreshCaptcha">
+              <img v-if="captchaImage" :src="captchaImage" alt="验证码" />
+              <span v-else>加载中</span>
+            </button>
+          </div>
+        </el-form-item>
         
         <el-form-item>
           <el-button
@@ -137,7 +154,7 @@ import { ElMessage } from 'element-plus'
 import { Download } from '@element-plus/icons-vue'
 import QrcodeVue from 'qrcode.vue'
 import VuePdfEmbed from 'vue-pdf-embed'
-import { loginWithPassword, confirmIntegrityNotice } from '@/api/auth'
+import { loginWithPassword, getCaptcha, confirmIntegrityNotice } from '@/api/auth'
 import { ensureCurrentCompetition } from '@/utils/competition'
 
 const router = useRouter()
@@ -150,14 +167,18 @@ onMounted(() => {
     userStore.logout()
     ElMessage.warning('登录已过期，请重新登录')
   }
+  refreshCaptcha()
 })
 
 const formRef = ref(null)
 const loading = ref(false)
+const captchaImage = ref('')
 
 const form = reactive({
   phone: '',
-  password: ''
+  password: '',
+  captchaKey: '',
+  captchaCode: ''
 })
 
 const rules = {
@@ -167,7 +188,21 @@ const rules = {
   ],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' }
+  ],
+  captchaCode: [
+    { required: true, message: '请输入验证码', trigger: 'blur' }
   ]
+}
+
+const refreshCaptcha = async () => {
+  try {
+    const res = await getCaptcha()
+    captchaImage.value = res.data?.captchaImage || ''
+    form.captchaKey = res.data?.captchaKey || ''
+    form.captchaCode = ''
+  } catch (e) {
+    ElMessage.error(e.message || '验证码加载失败')
+  }
 }
 
 // ── 决赛须知 ──────────────────────────────────────────────────────
@@ -209,7 +244,12 @@ const handleLogin = async () => {
     await formRef.value.validate()
     loading.value = true
 
-    const res = await loginWithPassword({ phone: form.phone, password: form.password })
+    const res = await loginWithPassword({
+      phone: form.phone,
+      password: form.password,
+      captchaKey: form.captchaKey,
+      captchaCode: form.captchaCode
+    })
 
     if (res.success && res.data) {
       userStore.setUserInfo(res.data)
@@ -224,11 +264,13 @@ const handleLogin = async () => {
       }
     } else {
       ElMessage.error(res.message || '手机号或密码错误')
+      await refreshCaptcha()
     }
   } catch (error) {
     console.error('登录失败:', error)
     const message = error.response?.data?.message || error.message || '登录失败'
     ElMessage.error(message)
+    await refreshCaptcha()
   } finally {
     loading.value = false
   }
@@ -311,6 +353,48 @@ const downloadGuidePdf = () => {
       :deep(.el-link--primary) {
         --el-link-text-color: #409eff;
         --el-link-hover-text-color: #66b1ff;
+      }
+
+      .captcha-row {
+        display: flex;
+        gap: 10px;
+        width: 100%;
+        align-items: center;
+      }
+
+      .captcha-row :deep(.el-input) {
+        flex: 1;
+      }
+
+      .captcha-btn {
+        flex-shrink: 0;
+        width: 128px;
+        height: 40px;
+        padding: 0;
+        border: 1px solid #dcdfe6;
+        border-radius: 6px;
+        background: #f5f7fa;
+        cursor: pointer;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .captcha-btn:hover {
+        border-color: #409eff;
+      }
+
+      .captcha-btn img {
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: contain;
+      }
+
+      .captcha-btn span {
+        font-size: 12px;
+        color: #909399;
       }
 
       .login-footer {
