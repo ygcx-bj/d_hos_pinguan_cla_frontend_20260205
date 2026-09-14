@@ -153,7 +153,26 @@ export function exportReviewers(competitionId, stage) {
   })
 }
 
-export function downloadReviewerIdCards() {
+export function exportReviewerStageIdCards(competitionId, stage) {
+  return request({
+    url: '/admin/reviewers/export/id-cards',
+    method: 'get',
+    params: { competitionId, stage },
+    responseType: 'blob',
+    timeout: 120000
+  })
+}
+
+export function downloadReviewerIdCards(ids) {
+  if (Array.isArray(ids) && ids.length > 0) {
+    return request({
+      url: '/admin/reviewers/id-cards/download',
+      method: 'post',
+      data: ids,
+      responseType: 'blob',
+      timeout: 120000
+    })
+  }
   return request({
     url: '/admin/reviewers/id-cards/download',
     method: 'get',

@@ -104,6 +104,49 @@ export function deleteCompetitionTemplate(competitionId, templateId) {
   })
 }
 
+export function getCompetitionNoticeFiles(competitionId) {
+  return request({
+    url: `/competitions/${competitionId}/notice-files`,
+    method: 'get'
+  })
+}
+
+export function uploadCompetitionNoticeFile(competitionId, file, title) {
+  const formData = new FormData()
+  formData.append('file', file)
+  if (title) formData.append('title', title)
+  return request({
+    url: `/competitions/${competitionId}/notice-files`,
+    method: 'post',
+    data: formData,
+    headers: { 'Content-Type': 'multipart/form-data' }
+  })
+}
+
+export function updateCompetitionNoticeFileTitle(competitionId, fileId, title) {
+  return request({
+    url: `/competitions/${competitionId}/notice-files/${fileId}`,
+    method: 'put',
+    params: { title }
+  })
+}
+
+export function deleteCompetitionNoticeFile(competitionId, fileId) {
+  return request({
+    url: `/competitions/${competitionId}/notice-files/${fileId}`,
+    method: 'delete'
+  })
+}
+
+export function downloadCompetitionNoticeFile(competitionId, fileId, inline = false) {
+  return request({
+    url: `/competitions/${competitionId}/notice-files/${fileId}/download`,
+    method: 'get',
+    params: { inline },
+    responseType: 'blob'
+  })
+}
+
 /**
  * 获取当前活跃赛事ID
  * 所有已登录用户可调用

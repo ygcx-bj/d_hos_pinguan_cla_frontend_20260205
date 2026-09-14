@@ -53,71 +53,75 @@
           </div>
         </el-card>
 
-        <!-- 资料下载区 -->
-        <div class="score-history-link">
-          <el-link underline="never" style="color: #67b3e8;" @click="showScorePdf = true">
-            📄 浙江省医院品管大赛历年积分汇总情况
-          </el-link>
-          <el-link underline="never" style="color: #67b3e8;" @click="downloadFile(registrationTemplateUrl, '2026年浙江省医院品管大赛报名表、活动说明、摘要内容模版.docx')">
-            📝 2026年浙江省医院品管大赛报名表、活动说明、摘要内容模版
-          </el-link>
-          <el-link underline="never" style="color: #67b3e8;" @click="downloadFile(resultReportGuideUrl, '成果报告书制作说明.docx')">
-            📝 成果报告书制作说明
+        <div v-if="sharedNoticeFiles.length" class="shared-notice-files">
+          <el-link
+            v-for="file in sharedNoticeFiles"
+            :key="file.id"
+            underline="never"
+            class="notice-link"
+            @click="openSharedNoticeFile(file)"
+          >
+            {{ noticeFileIcon(file.fileName) }} {{ file.title }}
           </el-link>
         </div>
       </div>
     </el-card>
-  </div>
 
-  <!-- 历年积分 PDF 预览弹窗 -->
-  <el-dialog
-    v-model="showScorePdf"
-    width="80%"
-    top="5vh"
-    destroy-on-close
-  >
-    <template #header>
-      <div style="display:flex; align-items:center; justify-content:space-between; width:100%;">
-        <span style="font-size:16px; font-weight:600;">浙江省医院品管大赛历年积分汇总情况</span>
-        <el-button type="primary" size="small" :icon="Download" @click="downloadScorePdf">
-          下载 PDF
-        </el-button>
-      </div>
-    </template>
-    <iframe :src="scorePdfUrl" style="width:100%; height:75vh; border:none;" />
-  </el-dialog>
+    <FilePreviewDialog
+      v-model="filePreviewVisible"
+      :file-url="previewFileUrl"
+      :file-name="previewFileName"
+      :show-download="true"
+    />
+  </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { getCompetitions } from '@/api/competition'
+import { getSharedNoticeFiles, downloadSharedNoticeFile } from '@/api/sharedNoticeFile'
 import { getMyRegistrations } from '@/api/registration'
-import { Download } from '@element-plus/icons-vue'
+import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
 import dayjs from 'dayjs'
 import { contestantRegistrationPath } from '@/utils/registrationDisplay'
+import { canPreviewNoticeFile, noticeFileIcon } from '@/utils/noticeFile'
 
 const router = useRouter()
 
 const loading = ref(false)
 const competitions = ref([])
-const myRegistrations = ref([])  // 我的报名列表
+const myRegistrations = ref([])
+const sharedNoticeFiles = ref([])
+
+const filePreviewVisible = ref(false)
+const previewFileUrl = ref(null)
+const previewFileName = ref('')
+
+const loadSharedNoticeFiles = async () => {
+  try {
+    const res = await getSharedNoticeFiles()
+    sharedNoticeFiles.value = res.success ? (res.data || []) : []
+  } catch (error) {
+    console.error('加载赛事列表文件失败:', error)
+    sharedNoticeFiles.value = []
+  }
+}
 
 const loadData = async () => {
   try {
     loading.value = true
-    
-    // 并行加载赛事列表和我的报名
     const [competitionsRes, myRegsRes] = await Promise.all([
       getCompetitions(),
-      getMyRegistrations()
+      getMyRegistrations(),
+      loadSharedNoticeFiles()
     ])
-    
+
     if (competitionsRes.success) {
-      // 参赛者只看已激活赛事
       competitions.value = (competitionsRes.data || []).filter(c => c.status === 'ACTIVE')
     }
-    
+
     if (myRegsRes.success) {
       myRegistrations.value = myRegsRes.data || []
     }
@@ -201,22 +205,25 @@ const handleButtonClick = (item) => {
   }
 }
 
-// 历年积分 PDF
-const showScorePdf = ref(false)
-const scorePdfUrl = `${import.meta.env.BASE_URL}historical_score.pdf`
-const downloadScorePdf = () => {
-  downloadFile(scorePdfUrl, '浙江省医院品管大赛历年积分汇总表.pdf')
-}
-
-// 模版文件
-const registrationTemplateUrl = `${import.meta.env.BASE_URL}registration_template.docx`
-const resultReportGuideUrl = `${import.meta.env.BASE_URL}result_report_guide.docx`
-
-const downloadFile = (url, filename) => {
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
+const openSharedNoticeFile = async (file) => {
+  try {
+    const blob = await downloadSharedNoticeFile(file.id, canPreviewNoticeFile(file.fileName))
+    const url = URL.createObjectURL(blob)
+    if (canPreviewNoticeFile(file.fileName)) {
+      previewFileUrl.value = url
+      previewFileName.value = file.fileName || file.title
+      filePreviewVisible.value = true
+      return
+    }
+    const a = document.createElement('a')
+    a.href = url
+    a.download = file.fileName || file.title
+    a.click()
+    URL.revokeObjectURL(url)
+  } catch (error) {
+    console.error('打开通知文件失败:', error)
+    ElMessage.error('打开文件失败')
+  }
 }
 
 onMounted(() => {
@@ -280,12 +287,17 @@ onMounted(() => {
       }
     }
 
-    .score-history-link {
+    .shared-notice-files {
       margin-top: 12px;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 6px;
+
+      .notice-link {
+        color: #67b3e8;
+        line-height: 1.9;
+      }
     }
   }
 }

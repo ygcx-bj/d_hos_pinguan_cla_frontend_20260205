@@ -72,28 +72,55 @@
 
           <!-- 书审评分 -->
           <template v-if="taskInfo.stage !== 'INTERVIEW'">
-            <div class="scoring-header">
-              <span>项目评分（100 分）</span>
-              <el-button size="small" type="primary" plain :icon="Document" :disabled="false" @click="openScoringStandard('book')">查看评分标准文件</el-button>
+            <div class="interview-score-block">
+              <div class="interview-score-row">
+                <span class="interview-score-label">评分</span>
+                <el-form-item prop="bookTotalInput" label-width="0" style="margin-bottom:0; display:inline-block">
+                  <el-input-number
+                    v-model="form.bookTotalInput"
+                    :min="0"
+                    :max="100"
+                    :step="0.5"
+                    :precision="1"
+                    :controls="false"
+                    :disabled="isViewMode"
+                    size="large"
+                    style="width:150px"
+                  />
+                </el-form-item>
+                <span class="interview-score-unit">/ 100 分</span>
+              </div>
             </div>
 
-            <div class="score-item-card">
+            <el-form-item v-if="!isViewMode" class="action-btn-row" style="margin-top:20px">
+              <el-button type="primary" plain :loading="draftSaving" @click="saveDraft">保存</el-button>
+              <span class="draft-saved-holder">
+                <transition name="el-fade-in">
+                  <el-tag v-if="draftSavedAt" type="success">{{ isMobile ? '已保存' : `草稿已保存 ${draftSavedAt}` }}</el-tag>
+                </transition>
+              </span>
+              <el-button type="primary" :loading="submitting" style="margin-left:10px" @click="submitScore">提交评分</el-button>
+              <el-button v-if="canRecuse" type="warning" plain style="margin-left:10px" @click="openRecuseDialog">申请规避</el-button>
+            </el-form-item>
+
+            <el-divider content-position="left" style="margin-top:8px">评分标准（供参考）</el-divider>
+            <div style="margin-bottom:12px">
+              <el-button size="small" type="warning" plain :icon="Document" @click="openScoringStandard('book')">查看评分标准文件</el-button>
+            </div>
+
+            <div class="score-item-card criteria-only">
               <div class="score-item-criteria">
-                <div class="criteria-title">计划 <span class="criteria-max">满分 10 分 / 起评 8 分</span></div>
+                <div class="criteria-title">计划 <span class="criteria-max">满分 10 分</span></div>
                 <ol class="criteria-list">
                   <li>主题选取适当性、重要性、特殊性的具体明确程度</li>
                   <li>目标设定的理由及适当性</li>
                 </ol>
               </div>
-              <div class="score-item-right">
-                <el-slider v-model="form.planScore" :min="0" :max="10" :step="0.5" :marks="marks10" :disabled="isViewMode" :format-tooltip="v => v + ' 分'" class="score-slider" />
-                <div class="score-display"><span class="score-num">{{ form.planScore }}</span><span class="score-denom">/ 10</span></div>
-              </div>
             </div>
 
-            <div class="score-item-card">
+            <div class="score-item-card criteria-only">
               <div class="score-item-criteria">
-                <div class="criteria-title">问题结构与对策措施探讨 <span class="criteria-max">满分 20 分 / 起评 16 分</span></div>
+                <div class="criteria-title">问题结构与对策措施探讨 <span class="criteria-max">满分 20 分</span></div>
                 <ol class="criteria-list">
                   <li>问题分析、探讨并求证问题形成或影响目标达成之结构</li>
                   <li>引用或采用相关文献与技术</li>
@@ -102,30 +129,22 @@
                   <li>对策行动计划的拟订考量时间、人力及费用等资源安排</li>
                 </ol>
               </div>
-              <div class="score-item-right">
-                <el-slider v-model="form.problemAnalysisScore" :min="0" :max="20" :step="0.5" :marks="marks20" :disabled="isViewMode" :format-tooltip="v => v + ' 分'" class="score-slider" />
-                <div class="score-display"><span class="score-num">{{ form.problemAnalysisScore }}</span><span class="score-denom">/ 20</span></div>
-              </div>
             </div>
 
-            <div class="score-item-card">
+            <div class="score-item-card criteria-only">
               <div class="score-item-criteria">
-                <div class="criteria-title">对策实施 <span class="criteria-max">满分 20 分 / 起评 16 分</span></div>
+                <div class="criteria-title">对策实施 <span class="criteria-max">满分 20 分</span></div>
                 <ol class="criteria-list">
                   <li>对策行动过程中，考量对策效果、目标达成状态及问题、目标结构的变化等因素，持续进行对策行动（含目标）的调整</li>
                   <li>对策（最适策）的可行性与创意性</li>
                   <li>改善对策（最适策）的实用性、适用性及有效性</li>
                 </ol>
               </div>
-              <div class="score-item-right">
-                <el-slider v-model="form.implementationScore" :min="0" :max="20" :step="0.5" :marks="marks20" :disabled="isViewMode" :format-tooltip="v => v + ' 分'" class="score-slider" />
-                <div class="score-display"><span class="score-num">{{ form.implementationScore }}</span><span class="score-denom">/ 20</span></div>
-              </div>
             </div>
 
-            <div class="score-item-card">
+            <div class="score-item-card criteria-only">
               <div class="score-item-criteria">
-                <div class="criteria-title">成果表现 <span class="criteria-max">满分 15 分 / 起评 12 分</span></div>
+                <div class="criteria-title">成果表现 <span class="criteria-max">满分 15 分</span></div>
                 <ol class="criteria-list">
                   <li>对策效果确认和目标的达成程度（如目标达成率、顾客满意度、营业收益、生产力的提升等）及影响程度</li>
                   <li>对于临床及质量改善的效益</li>
@@ -134,29 +153,21 @@
                   <li>附加成果如发明、专利等，酌情加分（2 分）</li>
                 </ol>
               </div>
-              <div class="score-item-right">
-                <el-slider v-model="form.resultScore" :min="0" :max="15" :step="0.5" :marks="marks15" :disabled="isViewMode" :format-tooltip="v => v + ' 分'" class="score-slider" />
-                <div class="score-display"><span class="score-num">{{ form.resultScore }}</span><span class="score-denom">/ 15</span></div>
-              </div>
             </div>
 
-            <div class="score-item-card">
+            <div class="score-item-card criteria-only">
               <div class="score-item-criteria">
-                <div class="criteria-title">检讨 <span class="criteria-max">满分 10 分 / 起评 8 分</span></div>
+                <div class="criteria-title">检讨 <span class="criteria-max">满分 10 分</span></div>
                 <ol class="criteria-list">
                   <li>本期活动的检讨（含余留问题的改善）</li>
                   <li>未来重要目标与行动</li>
                 </ol>
               </div>
-              <div class="score-item-right">
-                <el-slider v-model="form.reviewScore" :min="0" :max="10" :step="0.5" :marks="marks10" :disabled="isViewMode" :format-tooltip="v => v + ' 分'" class="score-slider" />
-                <div class="score-display"><span class="score-num">{{ form.reviewScore }}</span><span class="score-denom">/ 10</span></div>
-              </div>
             </div>
 
-            <div class="score-item-card">
+            <div class="score-item-card criteria-only">
               <div class="score-item-criteria">
-                <div class="criteria-title">整体运作 <span class="criteria-max">满分 10 分 / 起评 8 分</span></div>
+                <div class="criteria-title">整体运作 <span class="criteria-max">满分 10 分</span></div>
                 <ol class="criteria-list">
                   <li>团队积极投入的情形（促使全员参与的行动方法）</li>
                   <li>机构内的推广交流</li>
@@ -164,25 +175,17 @@
                   <li>品管手法新颖、理念创新，酌情加分（2 分）</li>
                 </ol>
               </div>
-              <div class="score-item-right">
-                <el-slider v-model="form.operationScore" :min="0" :max="10" :step="0.5" :marks="marks10" :disabled="isViewMode" :format-tooltip="v => v + ' 分'" class="score-slider" />
-                <div class="score-display"><span class="score-num">{{ form.operationScore }}</span><span class="score-denom">/ 10</span></div>
-              </div>
             </div>
 
-            <div class="score-item-card">
+            <div class="score-item-card criteria-only">
               <div class="score-item-criteria">
-                <div class="criteria-title">资料呈现 <span class="criteria-max">满分 15 分 / 起评 12 分</span></div>
+                <div class="criteria-title">资料呈现 <span class="criteria-max">满分 15 分</span></div>
                 <ol class="criteria-list">
                   <li>整体周延性</li>
                   <li>文字流畅性</li>
                   <li>内容逻辑性（系统分明、前后连贯程度）</li>
                   <li>图表文字清晰简洁</li>
                 </ol>
-              </div>
-              <div class="score-item-right">
-                <el-slider v-model="form.presentationScore" :min="0" :max="15" :step="0.5" :marks="marks15" :disabled="isViewMode" :format-tooltip="v => v + ' 分'" class="score-slider" />
-                <div class="score-display"><span class="score-num">{{ form.presentationScore }}</span><span class="score-denom">/ 15</span></div>
               </div>
             </div>
           </template>
@@ -273,14 +276,8 @@
             </div>
           </template>
 
-          <!-- 总分 / 亮点 / 不足 — 靠左对齐 -->
-          <div class="bottom-section">
-            <div v-if="!isInterviewStage" class="bottom-item total-score-row">
-              <span class="bottom-label">总分</span>
-              <span class="total-score-value">{{ totalScore.toFixed(1) }}</span>
-              <span class="total-score-unit">/ 100 分</span>
-            </div>
-
+          <!-- 亮点 / 不足（书审） -->
+          <div v-if="!isInterviewStage" class="bottom-section">
             <template v-if="!isInterviewStage">
             <div class="bottom-item">
               <div class="bottom-label">亮点</div>
@@ -316,24 +313,6 @@
             </div>
             </template>
           </div>
-
-          <el-form-item v-if="!isViewMode && !isInterviewStage" class="action-btn-row">
-            <el-button type="primary" plain :loading="draftSaving" @click="saveDraft">保存</el-button>
-            <span class="draft-saved-holder">
-              <transition name="el-fade-in">
-                <el-tag v-if="draftSavedAt" type="success">{{ isMobile ? '已保存' : `草稿已保存 ${draftSavedAt}` }}</el-tag>
-              </transition>
-            </span>
-            <el-button
-              v-if="canRecuse"
-              type="warning"
-              plain
-              style="margin-left: 10px"
-              @click="openRecuseDialog"
-            >
-              申请规避
-            </el-button>
-          </el-form-item>
         </el-form>
 
         <!-- 返回按钮在表单外，不受 disabled 影响 -->
@@ -429,33 +408,10 @@ const projectDetail = ref(null)
 const activeCollapse = ref([]) // 活动说明/项目摘要 默认全部折叠
 const activeProjectInfo = ref(['projectInfo']) // 项目信息默认展开
 
-const BOOK_MAX = { planScore: 10, problemAnalysisScore: 20, implementationScore: 20, resultScore: 15, reviewScore: 10, operationScore: 10, presentationScore: 15 }
-
-const makeMarks = (max) => {
-  const m = {}
-  for (let i = 0; i <= max; i += 5) {
-    m[i] = String(i)
-  }
-  return m
-}
-const marks10 = makeMarks(10)
-const marks15 = makeMarks(15)
-const marks20 = makeMarks(20)
-
 const form = reactive({
-  // 书审字段（默认满分）
-  planScore: 10,
-  problemAnalysisScore: 20,
-  implementationScore: 20,
-  resultScore: 15,
-  reviewScore: 10,
-  operationScore: 10,
-  presentationScore: 15,
-  // 面谈字段（仅保留作存储中转，实际输入改为 interviewTotalInput）
-  topicScore: 10,
-  processScore: 40,
-  interviewOperationScore: 20,
-  // 面谈总分直接输入（专家输入，按权重拆解后再存四个维度）
+  // 书审总分直接输入（按权重拆解后再存七个维度）
+  bookTotalInput: null,
+  // 面谈总分直接输入（按权重拆解后再存四个维度）
   interviewTotalInput: null,
   // 公共字段
   highlights: '',
@@ -476,18 +432,37 @@ const splitInterviewScore = (total) => {
   return { topic, process, operation, result }
 }
 
-const splitScores = computed(() => splitInterviewScore(form.interviewTotalInput))
+// 将总分按权重拆解到七个书审维度（0.5 粒度，尾差补到问题维度）
+const splitBookScore = (total) => {
+  const roundHalf = (v) => Math.round(v * 2) / 2
+  const t = Number(total) || 0
+  const plan = roundHalf(t * 0.10)
+  const action = roundHalf(t * 0.20)
+  const success = roundHalf(t * 0.15)
+  const review = roundHalf(t * 0.10)
+  const operation = roundHalf(t * 0.10)
+  const presentation = roundHalf(t * 0.15)
+  const assigned = plan + action + success + review + operation + presentation
+  const problem = Math.round((t - assigned) * 2) / 2
+  return { plan, problem, action, success, review, operation, presentation }
+}
 
-const totalScore = computed(() => {
-  if (isInterviewStage.value) return form.interviewTotalInput || 0
-  return form.planScore +
-         form.problemAnalysisScore +
-         form.implementationScore +
-         form.resultScore +
-         form.reviewScore +
-         form.operationScore +
-         form.presentationScore
-})
+const validateTotalInput = (value, callback) => {
+  if (value == null || value === '') {
+    callback(new Error('请输入总分'))
+    return
+  }
+  const n = Number(value)
+  if (isNaN(n) || n < 0 || n > 100) {
+    callback(new Error('总分范围为 0–100 分'))
+    return
+  }
+  if (Math.round(n * 2) !== n * 2) {
+    callback(new Error('总分步进为 0.5 分'))
+    return
+  }
+  callback()
+}
 
 // 草稿保存状态
 const draftSaving = ref(false)
@@ -495,28 +470,20 @@ const draftSavedAt = ref('')
 let draftTimer = null
 
 const rules = {
-  // 书审分值规则
-  planScore: [{ type: 'number', min: 0, max: 10, message: '计划得分范围为0-10分', trigger: 'blur' }],
-  problemAnalysisScore: [{ type: 'number', min: 0, max: 20, message: '问题分析得分范围为0-20分', trigger: 'blur' }],
-  implementationScore: [{ type: 'number', min: 0, max: 20, message: '实施得分范围为0-20分', trigger: 'blur' }],
-  resultScore: [{ type: 'number', min: 0, max: 30, message: '成果得分超出范围', trigger: 'blur' }],
-  reviewScore: [{ type: 'number', min: 0, max: 10, message: '检讨得分范围为0-10分', trigger: 'blur' }],
-  operationScore: [{ type: 'number', min: 0, max: 10, message: '整体运作得分范围为0-10分', trigger: 'blur' }],
-  presentationScore: [{ type: 'number', min: 0, max: 15, message: '资料呈现得分范围为0-15分', trigger: 'blur' }],
-  // 面谈总分输入规则
-  interviewTotalInput: [
-    {
-      validator: (rule, value, callback) => {
-        if (!isInterviewStage.value) { callback(); return }
-        if (value == null || value === '') { callback(new Error('请输入总分')); return }
-        const n = Number(value)
-        if (isNaN(n) || n < 0 || n > 100) { callback(new Error('总分范围为 0–100 分')); return }
-        if (Math.round(n * 2) !== n * 2) { callback(new Error('总分步进为 0.5 分')); return }
-        callback()
-      },
-      trigger: 'blur'
-    }
-  ],
+  bookTotalInput: [{
+    validator: (rule, value, callback) => {
+      if (isInterviewStage.value) { callback(); return }
+      validateTotalInput(value, callback)
+    },
+    trigger: 'blur'
+  }],
+  interviewTotalInput: [{
+    validator: (rule, value, callback) => {
+      if (!isInterviewStage.value) { callback(); return }
+      validateTotalInput(value, callback)
+    },
+    trigger: 'blur'
+  }],
   // 评价字段
   highlights: [{ max: 1000, message: '亮点不能超过1000字', trigger: 'blur' }],
   shortcomings: [
@@ -601,20 +568,11 @@ const loadData = async () => {
         if (scoreRes.success && scoreRes.data) {
           const data = scoreRes.data
           if (taskInfo.stage === 'INTERVIEW') {
-            form.topicScore = data.topic || 0
-            form.processScore = data.process || 0
-            form.interviewOperationScore = data.operation || data.interviewOperation || 0
-            form.resultScore = data.result || 0
-            // 反推总分供直接输入框显示
-            form.interviewTotalInput = form.topicScore + form.processScore + form.interviewOperationScore + form.resultScore
+            form.interviewTotalInput = (data.topic || 0) + (data.process || 0)
+              + (data.operation || data.interviewOperation || 0) + (data.result || 0)
           } else {
-            form.planScore = data.plan || 0
-            form.problemAnalysisScore = data.problem || 0
-            form.implementationScore = data.action || 0
-            form.resultScore = data.success || 0
-            form.reviewScore = data.review || 0
-            form.operationScore = data.operation || 0
-            form.presentationScore = data.presentation || 0
+            form.bookTotalInput = (data.plan || 0) + (data.problem || 0) + (data.action || 0)
+              + (data.success || 0) + (data.review || 0) + (data.operation || 0) + (data.presentation || 0)
           }
           form.highlights = data.highlight || ''
           form.shortcomings = data.weakness || ''
@@ -624,13 +582,13 @@ const loadData = async () => {
           }
         }
       } catch (error) {
-        // 无已有评分，面谈默认空，书审默认满分
+        // 无已有评分，默认空白
         if (taskInfo.stage === 'INTERVIEW') {
           form.interviewTotalInput = null
         } else {
-          Object.assign(form, BOOK_MAX)
+          form.bookTotalInput = null
         }
-        console.log('未找到已有评分数据，默认满分')
+        console.log('未找到已有评分数据，默认空白')
       }
     }
   } catch (error) {
@@ -705,15 +663,16 @@ const buildSubmitData = () => {
       result: s.result
     }
   }
+  const s = splitBookScore(form.bookTotalInput)
   return {
     ...base,
-    plan: form.planScore,
-    problem: form.problemAnalysisScore,
-    action: form.implementationScore,
-    success: form.resultScore,
-    review: form.reviewScore,
-    operation: form.operationScore,
-    presentation: form.presentationScore
+    plan: s.plan,
+    problem: s.problem,
+    action: s.action,
+    success: s.success,
+    review: s.review,
+    operation: s.operation,
+    presentation: s.presentation
   }
 }
 
@@ -744,8 +703,9 @@ const submitScore = async () => {
   try {
     // 先做表单校验，不通过则拦截
     await formRef.value.validate()
+    const total = isInterviewStage.value ? form.interviewTotalInput : form.bookTotalInput
     await ElMessageBox.confirm(
-      `确认正式提交评分？提交后不可修改。`,
+      `当前评分 ${total} 分，提交后不可修改，确认提交？`,
       '提交评分',
       { confirmButtonText: '确认提交', cancelButtonText: '取消', type: 'warning' }
     )
@@ -829,6 +789,8 @@ const getMaterialTypeLabel = (type) => {
     'REGISTRATION_FORM_DOC': '报名表 Word',
     'REGISTRATION_FORM_PDF': '报名表 PDF',
     'REGISTRATION_FORM': '报名表',
+    'REPORT_DOC': '成果报告书 Word',
+    'REPORT_PDF': '成果报告书 PDF',
     'REPORT': '成果报告书',
     'EVIDENCE': '佐证材料'
   }

@@ -4,6 +4,9 @@
       <template #header>
         <div class="card-header">
           <span>赛事管理</span>
+          <el-button type="success" plain @click="sharedNoticeDialogVisible = true">
+            赛事列表文件
+          </el-button>
         </div>
       </template>
 
@@ -37,10 +40,12 @@
             {{ formatDate(row.createdAt) }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="320" fixed="right">
+        <el-table-column label="操作" width="480" fixed="right">
           <template #default="{ row }">
             <el-space :size="4" wrap>
               <el-button type="primary" size="small" @click="viewDetail(row.id)">管理</el-button>
+              <el-button type="primary" plain size="small" @click="openTemplates(row)">资料模板</el-button>
+              <el-button type="success" plain size="small" @click="openNoticeFiles(row)">通知管理</el-button>
               <el-button
                 v-if="row.status === 'DRAFT'"
                 size="small"
@@ -118,6 +123,20 @@
         <el-button type="primary" :loading="saving" @click="handleSaveEdit">保存</el-button>
       </template>
     </el-dialog>
+
+    <CompetitionTemplatesDialog
+      v-model="templatesDialogVisible"
+      :competition-id="templatesCompetition?.id"
+      :competition-name="templatesCompetition?.name"
+    />
+
+    <CompetitionNoticeFilesDialog
+      v-model="noticeDialogVisible"
+      :competition-id="noticeCompetition?.id"
+      :competition-name="noticeCompetition?.name"
+    />
+
+    <SharedNoticeFilesDialog v-model="sharedNoticeDialogVisible" />
   </div>
 </template>
 
@@ -125,6 +144,9 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import CompetitionTemplatesDialog from '@/components/CompetitionTemplatesDialog.vue'
+import CompetitionNoticeFilesDialog from '@/components/CompetitionNoticeFilesDialog.vue'
+import SharedNoticeFilesDialog from '@/components/SharedNoticeFilesDialog.vue'
 import { computePrefixErrors, hasPrefixError, sanitizePrefixInput } from '@/utils/groupPrefix'
 import {
   getCompetitions,
@@ -138,6 +160,21 @@ import dayjs from 'dayjs'
 const router = useRouter()
 const competitions = ref([])
 const loading = ref(false)
+const templatesDialogVisible = ref(false)
+const noticeDialogVisible = ref(false)
+const sharedNoticeDialogVisible = ref(false)
+const templatesCompetition = ref(null)
+const noticeCompetition = ref(null)
+
+const openTemplates = (row) => {
+  templatesCompetition.value = row
+  templatesDialogVisible.value = true
+}
+
+const openNoticeFiles = (row) => {
+  noticeCompetition.value = row
+  noticeDialogVisible.value = true
+}
 
 // 编辑弹窗
 const editDialogVisible = ref(false)

@@ -30,7 +30,13 @@
         <!-- 筛选 -->
         <el-form :inline="true" size="small" style="margin-bottom: 15px;">
           <el-form-item label="竞赛组别">
-            <el-select v-model="registrationFilter.groupType" placeholder="全部" clearable style="width: 120px">
+            <el-select
+              v-model="registrationFilter.groupType"
+              placeholder="全部"
+              clearable
+              style="width: 120px"
+              @change="handleRegistrationGroupTypeChange"
+            >
               <el-option label="基层组" value="BASIC" />
               <el-option label="综合组" value="COMPREHENSIVE" />
               <el-option label="进阶组" value="ADVANCED" />
@@ -39,7 +45,7 @@
           <el-form-item label="分组">
             <el-select v-model="registrationFilter.groupCode" placeholder="全部" clearable style="width: 120px">
               <el-option
-                v-for="code in allGroupCodes"
+                v-for="code in registrationGroupCodes"
                 :key="code"
                 :label="code"
                 :value="code"
@@ -329,10 +335,8 @@ import { MagicStick, User, Refresh, List } from '@element-plus/icons-vue'
 import { filterRegistrations, getReviewers, createReviewTask, autoAssignReviewers, getAdminReviewTasks } from '@/api/admin'
 import { usePagination } from '@/composables/usePagination'
 import { getCurrentCompetitionId, getCurrentCompetitionIdSync } from '@/utils/competition'
-import { useCompetitionGroupPrefixes } from '@/composables/useCompetitionGroupPrefixes'
 
 const competitionId = ref(getCurrentCompetitionIdSync())
-const { load: loadGroupPrefixes, allGroupCodes } = useCompetitionGroupPrefixes(competitionId)
 
 // 报名列表分页
 const {
@@ -355,6 +359,7 @@ const registrationFilter = ref({
   groupType: '',
   groupCode: ''
 })
+const registrationGroupCodes = ref([])
 
 // 评委列表（不使用分页）
 const reviewers = ref([])
@@ -427,7 +432,36 @@ const resetAssignedTaskFilter = () => {
   loadAllAssignedTasks()
 }
 
-// 分组筛选：按当前赛事配置的前缀生成（基层/综合/进阶各 10 组）
+/** 从实际报名数据提取分组编号（去重）；可选按竞赛组别过滤 */
+const loadRegistrationGroupCodes = async () => {
+  if (!competitionId.value) {
+    registrationGroupCodes.value = []
+    return
+  }
+  try {
+    const res = await filterRegistrations({
+      competitionId: competitionId.value,
+      groupType: registrationFilter.value.groupType || undefined,
+      page: 1,
+      size: 10000
+    })
+    if (res.success) {
+      const list = regExtractDataList(res.data)
+      registrationGroupCodes.value = [...new Set(list.map(r => r.groupCode).filter(Boolean))].sort()
+      if (registrationFilter.value.groupCode && !registrationGroupCodes.value.includes(registrationFilter.value.groupCode)) {
+        registrationFilter.value.groupCode = ''
+      }
+    }
+  } catch (error) {
+    console.error('加载分组筛选项失败:', error)
+  }
+}
+
+const handleRegistrationGroupTypeChange = () => {
+  registrationFilter.value.groupCode = ''
+  loadRegistrationGroupCodes()
+}
+
 const loadRegistrations = async () => {
   loadingRegistrations.value = true
   try {
@@ -487,6 +521,7 @@ const resetRegistrationFilter = () => {
     groupCode: ''
   }
   regResetPagination()
+  loadRegistrationGroupCodes()
   loadRegistrations()
 }
 
@@ -809,8 +844,7 @@ onMounted(async () => {
     competitionId.value = currentCompetitionId
     registrationFilter.value.competitionId = currentCompetitionId
   }
-  await loadGroupPrefixes(true)
-
+  await loadRegistrationGroupCodes()
   loadRegistrations()
   loadReviewers()
 })

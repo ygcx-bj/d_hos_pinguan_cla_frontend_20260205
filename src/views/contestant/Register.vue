@@ -514,7 +514,8 @@ const summaryRules = {
 const materialsList = ref([
   { type: 'REGISTRATION_FORM_DOC', accept: '.doc,.docx', maxSize: 30,  fileName: '', uploadedAt: '', hasTemplate: true },
   { type: 'REGISTRATION_FORM_PDF', accept: '.pdf',       maxSize: 30,  fileName: '', uploadedAt: '', hasTemplate: false },
-  { type: 'REPORT',                accept: '',           maxSize: 30,  fileName: '', uploadedAt: '', hasTemplate: true },
+  { type: 'REPORT_DOC',            accept: '.doc,.docx', maxSize: 30,  fileName: '', uploadedAt: '', hasTemplate: true },
+  { type: 'REPORT_PDF',            accept: '.pdf',       maxSize: 30,  fileName: '', uploadedAt: '', hasTemplate: false },
   { type: 'EVIDENCE',              accept: '',           maxSize: 100, fileName: '', uploadedAt: '', hasTemplate: false }
 ])
 
@@ -522,7 +523,9 @@ const getMaterialTypeText = (type) => {
   const map = {
     'REGISTRATION_FORM_DOC': '报名表 Word',
     'REGISTRATION_FORM_PDF': '报名表 PDF（盖章扫描件）',
-    'REPORT':                '成果汇报书',
+    'REPORT_DOC':            '成果报告书 Word',
+    'REPORT_PDF':            '成果报告书 PDF',
+    'REPORT':                '成果报告书',
     'EVIDENCE':              '佐证材料（≤100MB，视频请打包成压缩包）'
   }
   return map[type] || type

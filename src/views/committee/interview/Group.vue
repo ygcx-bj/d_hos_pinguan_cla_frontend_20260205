@@ -332,10 +332,10 @@
           </div>
         </el-card>
 
-        <el-divider content-position="left">项目参与人员</el-divider>
-        <el-table 
-          v-if="currentDetail?.members" 
-          :data="currentDetail.members.filter(m => m.role === 'PARTICIPANT')" 
+        <el-divider content-position="left">圈长</el-divider>
+        <el-table
+          v-if="currentDetail?.members?.some(m => m.role === 'LEADER')"
+          :data="currentDetail.members.filter(m => m.role === 'LEADER')"
           border
           max-height="200"
         >
@@ -343,12 +343,12 @@
           <el-table-column prop="title" label="职称" width="120" />
           <el-table-column prop="department" label="科室" />
         </el-table>
-        <el-empty v-else description="暂无参与人员" :image-size="80" />
+        <el-empty v-else description="暂无圈长" :image-size="80" />
 
         <el-divider content-position="left">辅导员</el-divider>
-        <el-table 
-          v-if="currentDetail?.members" 
-          :data="currentDetail.members.filter(m => m.role === 'MENTOR')" 
+        <el-table
+          v-if="currentDetail?.members?.some(m => m.role === 'MENTOR')"
+          :data="currentDetail.members.filter(m => m.role === 'MENTOR')"
           border
           max-height="200"
         >
@@ -357,6 +357,20 @@
           <el-table-column prop="department" label="科室" />
         </el-table>
         <el-empty v-else description="暂无辅导员" :image-size="80" />
+
+        <el-divider content-position="left">参与人员</el-divider>
+        <el-table
+          v-if="currentDetail?.members?.some(m => m.role === 'PARTICIPANT')"
+          :data="sortedParticipants(currentDetail.members)"
+          border
+          max-height="200"
+        >
+          <el-table-column prop="sortOrder" label="排序" width="80" />
+          <el-table-column prop="name" label="姓名" width="120" />
+          <el-table-column prop="title" label="职称" width="120" />
+          <el-table-column prop="department" label="科室" />
+        </el-table>
+        <el-empty v-else description="暂无参与人员" :image-size="80" />
         
         <!-- 材料文件 -->
         <div v-if="currentDetail?.materials && currentDetail.materials.length > 0">
@@ -615,11 +629,19 @@ const viewMaterials = async (row) => {
   }
 }
 
+const sortedParticipants = (members) => {
+  return (members || [])
+    .filter(m => m.role === 'PARTICIPANT')
+    .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999))
+}
+
 const getMaterialTypeLabel = (type) => {
   const map = {
     'REGISTRATION_FORM_DOC': '报名表 Word',
     'REGISTRATION_FORM_PDF': '报名表 PDF',
     'REGISTRATION_FORM': '报名表',
+    'REPORT_DOC': '成果报告书 Word',
+    'REPORT_PDF': '成果报告书 PDF',
     'REPORT': '成果报告书',
     'EVIDENCE': '佐证材料',
     'payment_proof': '缴费凭证'

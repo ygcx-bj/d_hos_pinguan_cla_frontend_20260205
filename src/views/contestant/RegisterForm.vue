@@ -52,6 +52,38 @@
                 您的报名将自动关联到您注册时绑定的机构，无需选择
               </div>
             </el-form-item>
+
+            <el-form-item label="机构等级" prop="institutionLevelCode">
+              <el-select
+                v-model="form.basic.institutionLevelCode"
+                placeholder="请选择机构等级（三甲、三乙、二甲等）"
+                style="width: 100%;"
+                filterable
+              >
+                <el-option
+                  v-for="item in institutionLevels"
+                  :key="item.code"
+                  :label="item.label"
+                  :value="item.code"
+                />
+              </el-select>
+            </el-form-item>
+
+            <el-form-item label="医院类型" prop="hospitalTypeCode">
+              <el-select
+                v-model="form.basic.hospitalTypeCode"
+                placeholder="请选择医院类型"
+                style="width: 100%;"
+                filterable
+              >
+                <el-option
+                  v-for="item in hospitalTypes"
+                  :key="item.code"
+                  :label="item.label"
+                  :value="item.code"
+                />
+              </el-select>
+            </el-form-item>
             
             <el-form-item label="项目名称" prop="projectName">
               <el-input
@@ -136,36 +168,36 @@
             label-width="120px"
             :disabled="isDisabled"
           >
-            <el-divider content-position="left">项目参与人员</el-divider>
-            <el-button v-if="!isDisabled" type="primary" size="small" @click="addParticipant" style="margin-bottom: 10px;">
-              添加参与人员
+            <el-divider content-position="left">圈长</el-divider>
+            <el-button v-if="!isDisabled" type="primary" size="small" @click="addLeader" style="margin-bottom: 10px;">
+              添加圈长
             </el-button>
-            
-            <div v-for="(member, index) in form.members.participants" :key="index" class="member-item">
+
+            <div v-for="(leader, index) in form.members.leaders" :key="'leader-' + index" class="member-item">
               <el-card shadow="hover" style="margin-bottom: 10px;">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start;">
                   <div style="flex: 1;">
-                    <el-form-item :label="`姓名`" :prop="`participants.${index}.name`" :rules="[{ required: true, message: '请输入姓名' }]">
-                      <el-input v-model="member.name" placeholder="请输入姓名" style="width: 200px;" />
+                    <el-form-item :label="`姓名`" :prop="`leaders.${index}.name`" :rules="[{ required: true, message: '请输入姓名' }]">
+                      <el-input v-model="leader.name" placeholder="请输入姓名" style="width: 200px;" />
                     </el-form-item>
-                    <el-form-item :label="`职称`" :prop="`participants.${index}.title`" :rules="[{ required: true, message: '请输入职称' }]">
-                      <el-input v-model="member.title" placeholder="请输入职称" style="width: 200px;" />
+                    <el-form-item :label="`职称`" :prop="`leaders.${index}.title`" :rules="[{ required: true, message: '请输入职称' }]">
+                      <el-input v-model="leader.title" placeholder="请输入职称" style="width: 200px;" />
                     </el-form-item>
-                    <el-form-item :label="`科室`" :prop="`participants.${index}.department`">
-                      <el-input v-model="member.department" placeholder="请输入科室" style="width: 200px;" />
+                    <el-form-item :label="`科室`" :prop="`leaders.${index}.department`">
+                      <el-input v-model="leader.department" placeholder="请输入科室" style="width: 200px;" />
                     </el-form-item>
                   </div>
-                  <el-button v-if="!isDisabled" type="danger" size="small" @click="removeParticipant(index)">删除</el-button>
+                  <el-button v-if="!isDisabled" type="danger" size="small" @click="removeLeader(index)">删除</el-button>
                 </div>
               </el-card>
             </div>
-            
+
             <el-divider content-position="left">辅导员</el-divider>
             <el-button v-if="!isDisabled" type="primary" size="small" @click="addMentor" style="margin-bottom: 10px;">
               添加辅导员
             </el-button>
-            
-            <div v-for="(mentor, index) in form.members.mentors" :key="index" class="member-item">
+
+            <div v-for="(mentor, index) in form.members.mentors" :key="'mentor-' + index" class="member-item">
               <el-card shadow="hover" style="margin-bottom: 10px;">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start;">
                   <div style="flex: 1;">
@@ -177,6 +209,40 @@
                     </el-form-item>
                   </div>
                   <el-button v-if="!isDisabled" type="danger" size="small" @click="removeMentor(index)">删除</el-button>
+                </div>
+              </el-card>
+            </div>
+
+            <el-divider content-position="left">参与人员（最多 {{ MAX_PARTICIPANTS }} 人）</el-divider>
+            <el-button
+              v-if="!isDisabled"
+              type="primary"
+              size="small"
+              :disabled="form.members.participants.length >= MAX_PARTICIPANTS"
+              @click="addParticipant"
+              style="margin-bottom: 10px;"
+            >
+              添加参与人员
+            </el-button>
+
+            <div v-for="(member, index) in form.members.participants" :key="'participant-' + index" class="member-item">
+              <el-card shadow="hover" style="margin-bottom: 10px;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                  <div style="flex: 1;">
+                    <el-form-item :label="`排序`" :prop="`participants.${index}.sortOrder`" :rules="[{ required: true, message: '请输入排序' }]">
+                      <el-input-number v-model="member.sortOrder" :min="1" :max="99" :controls="false" placeholder="排序" style="width: 120px;" />
+                    </el-form-item>
+                    <el-form-item :label="`姓名`" :prop="`participants.${index}.name`" :rules="[{ required: true, message: '请输入姓名' }]">
+                      <el-input v-model="member.name" placeholder="请输入姓名" style="width: 200px;" />
+                    </el-form-item>
+                    <el-form-item :label="`职称`" :prop="`participants.${index}.title`" :rules="[{ required: true, message: '请输入职称' }]">
+                      <el-input v-model="member.title" placeholder="请输入职称" style="width: 200px;" />
+                    </el-form-item>
+                    <el-form-item :label="`科室`" :prop="`participants.${index}.department`">
+                      <el-input v-model="member.department" placeholder="请输入科室" style="width: 200px;" />
+                    </el-form-item>
+                  </div>
+                  <el-button v-if="!isDisabled" type="danger" size="small" @click="removeParticipant(index)">删除</el-button>
                 </div>
               </el-card>
             </div>
@@ -452,21 +518,21 @@
               </div>
             </el-form-item>
             
-            <el-form-item label="成果报告书" required>
+            <el-form-item label="成果报告书 Word" required>
               <div style="display: flex; flex-direction: column; gap: 12px;">
                 <el-upload
                   :auto-upload="false"
-                  :on-change="handleReportChange"
-                  :on-remove="handleReportRemove"
+                  :on-change="handleReportDocChange"
+                  :on-remove="handleReportDocRemove"
                   :on-preview="handleMaterialPreview"
-                  :file-list="form.materials.report"
+                  :file-list="form.materials.reportDoc"
                   :limit="1"
-                  accept=".pdf"
+                  accept=".doc,.docx"
                 >
-                  <el-button type="primary" :disabled="isDisabled">选择 PDF 文件</el-button>
+                  <el-button type="primary" :disabled="isDisabled">选择 Word 文件</el-button>
                   <template #tip>
                     <div class="el-upload__tip">
-                      仅支持 PDF 格式，文件大小不超过30MB（如为 Word 文件请先转换为 PDF）
+                      仅支持 doc/docx 格式，文件大小不超过30MB
                     </div>
                   </template>
                 </el-upload>
@@ -481,6 +547,27 @@
                     {{ resultReportTemplate.fileName }}
                   </el-link>
                 </div>
+              </div>
+            </el-form-item>
+
+            <el-form-item label="成果报告书 PDF" required>
+              <div style="display: flex; flex-direction: column; gap: 12px;">
+                <el-upload
+                  :auto-upload="false"
+                  :on-change="handleReportPdfChange"
+                  :on-remove="handleReportPdfRemove"
+                  :on-preview="handleMaterialPreview"
+                  :file-list="form.materials.reportPdf"
+                  :limit="1"
+                  accept=".pdf"
+                >
+                  <el-button type="primary" :disabled="isDisabled">选择 PDF 文件</el-button>
+                  <template #tip>
+                    <div class="el-upload__tip">
+                      仅支持 pdf 格式，文件大小不超过30MB
+                    </div>
+                  </template>
+                </el-upload>
               </div>
             </el-form-item>
             
@@ -554,12 +641,10 @@ import {
   getRegistrationCountByInstitution,
   checkDuplicateProject
 } from '@/api/registration'
-import { getCompetitions } from '@/api/competition'
+import { getCompetitions, getCompetitionTemplates, downloadCompetitionTemplate } from '@/api/competition'
 import { getDictionaries } from '@/api/dictionary'
-import { getActiveTemplates, downloadTemplate } from '@/api/systemTemplate'
 import { uploadMaterial, deleteMaterial, previewRegistrationMaterialBlob } from '@/api/material'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
-import { getInstitution } from '@/api/institution'
 
 const route = useRoute()
 const router = useRouter()
@@ -570,6 +655,7 @@ const registrationId = ref(route.params.id !== 'new' ? route.params.id : null)
 const trackedServerMaterialIds = ref(new Set())
 const currentStep = ref(0)
 const stepTitles = ['基本信息', '成员信息', '活动说明', '项目总结', '材料上传']
+const MAX_PARTICIPANTS = 10
 
 const goToStep = (index) => {
   if (index === currentStep.value) return
@@ -610,6 +696,8 @@ const onProjectNameBlur = () => {
 }
 
 const competitions = ref([])
+const institutionLevels = ref([])
+const hospitalTypes = ref([])
 const subjectTypes = ref([])
 const methods = ref([])
 const experienceImproves = ref([])
@@ -627,13 +715,16 @@ const form = reactive({
     competitionId: null,
     projectName: '',
     groupType: 'BASIC',
+    institutionLevelCode: '',
+    hospitalTypeCode: '',
     projectLeaderName: '',
     projectLeaderPhone: '',
     projectLeaderTitle: ''
   },
   members: {
-    participants: [],
-    mentors: []
+    leaders: [],
+    mentors: [],
+    participants: []
   },
   activity: {
     theme: '',
@@ -664,7 +755,8 @@ const form = reactive({
   materials: {
     registrationFormDoc: [],
     registrationFormPdf: [],
-    report: [],
+    reportDoc: [],
+    reportPdf: [],
     evidence: []
   }
 })
@@ -683,9 +775,14 @@ const revokePreviewUrl = () => {
   previewFileUrl.value = null
 }
 
-// 三级机构不可选基层组
-const institutionLevel = ref('')
-const isThirdLevel = computed(() => institutionLevel.value?.startsWith('三级'))
+// 根据用户自选的机构等级判断是否为三级（基层组限制）
+const selectedInstitutionLevelLabel = computed(() => {
+  const code = form.basic.institutionLevelCode
+  if (!code) return ''
+  const item = institutionLevels.value.find(d => d.code === code)
+  return item?.label || code
+})
+const isThirdLevel = computed(() => selectedInstitutionLevelLabel.value.startsWith('三级'))
 
 watch(filePreviewVisible, (open) => {
   if (!open) {
@@ -700,20 +797,28 @@ watch(isThirdLevel, (val) => {
   }
 })
 
-// 获取报名表模版
-const registrationFormTemplate = computed(() => {
-  return templates.value.find(t => t.templateType === 'registration_form')
+watch(() => form.basic.competitionId, () => {
+  loadTemplates()
 })
 
-// 获取成果报告书模版
+// 当前赛事资料模板（创建赛事时上传，type: registration / report）
+const registrationFormTemplate = computed(() => {
+  return templates.value.find(t => t.type === 'registration')
+})
+
 const resultReportTemplate = computed(() => {
-  return templates.value.find(t => t.templateType === 'result_report')
+  return templates.value.find(t => t.type === 'report')
 })
 
 const basicRules = {
   competitionId: [{ required: true, message: '请选择赛事', trigger: 'change' }],
   projectName: [{ required: true, message: '请输入项目名称', trigger: 'blur' }],
-  groupType: [{ required: true, message: '请选择竞赛组别', trigger: 'change' }]
+  groupType: [{ required: true, message: '请选择竞赛组别', trigger: 'change' }],
+  institutionLevelCode: [{ required: true, message: '请选择机构等级', trigger: 'change' }],
+  hospitalTypeCode: [{ required: true, message: '请选择医院类型', trigger: 'change' }],
+  projectLeaderName: [{ required: true, message: '请输入项目负责人姓名', trigger: 'blur' }],
+  projectLeaderPhone: [{ required: true, message: '请输入项目负责人电话', trigger: 'blur' }],
+  projectLeaderTitle: [{ required: true, message: '请输入项目负责人职称', trigger: 'blur' }]
 }
 
 const activityRules = {
@@ -743,12 +848,7 @@ const loadData = async () => {
       loadCompetitions(),
       loadDictionaries()
     ])
-    
-    // 异步加载模版（不阻塞主流程）
-    loadTemplates().catch(err => {
-      console.warn('模版加载失败（不影响其他功能）:', err)
-    })
-    
+
     // 如果是编辑模式，加载报名详情
     if (registrationId.value) {
       await loadRegistrationDetail()
@@ -761,6 +861,8 @@ const loadData = async () => {
         form.basic.competitionId = userStore.currentCompetitionId
       }
     }
+
+    await loadTemplates()
   } catch (error) {
     console.error('加载数据失败:', error)
     ElMessage.error('加载数据失败')
@@ -782,22 +884,27 @@ const loadCompetitions = async () => {
 
 const loadDictionaries = async () => {
   try {
-    const [subjectTypesRes, methodsRes, experienceRes, qualityRes] = await Promise.all([
+    const [instLevelRes, hospitalTypeRes, subjectTypesRes, methodsRes, experienceRes, qualityRes] = await Promise.all([
+      getDictionaries('registration_institution_level'),
+      getDictionaries('hospital_type'),
       getDictionaries('subject_type'),
       getDictionaries('method'),
       getDictionaries('experience_improve'),
       getDictionaries('quality_topic')
     ])
-    
-    // 兼容两种响应格式：
-    // 1. 标准格式: {success: true, data: [...]}
-    // 2. 直接返回列表: [{code, label}, ...]
-    subjectTypes.value = Array.isArray(subjectTypesRes) ? subjectTypesRes : (subjectTypesRes.data || [])
-    methods.value = Array.isArray(methodsRes) ? methodsRes : (methodsRes.data || [])
-    experienceImproves.value = Array.isArray(experienceRes) ? experienceRes : (experienceRes.data || [])
-    qualityTopics.value = Array.isArray(qualityRes) ? qualityRes : (qualityRes.data || [])
-    
+
+    const pickDictList = (res) => Array.isArray(res) ? res : (res.data || [])
+
+    institutionLevels.value = pickDictList(instLevelRes)
+    hospitalTypes.value = pickDictList(hospitalTypeRes)
+    subjectTypes.value = pickDictList(subjectTypesRes)
+    methods.value = pickDictList(methodsRes)
+    experienceImproves.value = pickDictList(experienceRes)
+    qualityTopics.value = pickDictList(qualityRes)
+
     console.log('📚 字典数据加载:', {
+      institutionLevels: institutionLevels.value.length,
+      hospitalTypes: hospitalTypes.value.length,
       subjectTypes: subjectTypes.value.length,
       methods: methods.value.length,
       experienceImproves: experienceImproves.value.length,
@@ -809,15 +916,22 @@ const loadDictionaries = async () => {
 }
 
 const loadTemplates = async () => {
+  const competitionId = form.basic.competitionId
+  if (!competitionId) {
+    templates.value = []
+    return
+  }
   try {
-    const res = await getActiveTemplates()
+    const res = await getCompetitionTemplates(competitionId)
     if (res.success) {
       templates.value = res.data || []
-      console.log('✅ 加载模版列表:', templates.value.length, '个模版')
+      console.log('✅ 加载赛事模版:', competitionId, templates.value.length, '个')
+    } else {
+      templates.value = []
     }
   } catch (error) {
-    console.error('❌ 加载模版失败:', error)
-    // 模版加载失败不影响其他功能，只记录错误
+    console.error('❌ 加载赛事模版失败:', error)
+    templates.value = []
   }
 }
 
@@ -833,7 +947,8 @@ const normalizeMaterialType = (type) => {
 const applyMaterialsFromServerList = (materials) => {
   form.materials.registrationFormDoc = []
   form.materials.registrationFormPdf = []
-  form.materials.report = []
+  form.materials.reportDoc = []
+  form.materials.reportPdf = []
   form.materials.evidence = []
   trackedServerMaterialIds.value = new Set()
   if (!Array.isArray(materials) || materials.length === 0) {
@@ -856,9 +971,21 @@ const applyMaterialsFromServerList = (materials) => {
       case 'REGISTRATION_FORM_PDF':
         form.materials.registrationFormPdf = [item]
         break
-      case 'REPORT':
-        form.materials.report = [item]
+      case 'REPORT_DOC':
+        form.materials.reportDoc = [item]
         break
+      case 'REPORT_PDF':
+        form.materials.reportPdf = [item]
+        break
+      case 'REPORT': {
+        const lower = (m.fileName || '').toLowerCase()
+        if (lower.endsWith('.pdf')) {
+          form.materials.reportPdf = [item]
+        } else if (lower.endsWith('.doc') || lower.endsWith('.docx')) {
+          form.materials.reportDoc = [item]
+        }
+        break
+      }
       case 'EVIDENCE':
         // 同一报名可有多条 EVIDENCE，需全部回显（勿用 find 只取一条）
         form.materials.evidence.push(item)
@@ -892,12 +1019,16 @@ const refreshMaterialsFromServer = async () => {
 }
 
 const downloadTemplateFile = async (template) => {
+  if (!form.basic.competitionId || !template?.id) {
+    ElMessage.warning('当前赛事暂无可用模版')
+    return
+  }
   try {
-    const blob = await downloadTemplate(template.id)
+    const blob = await downloadCompetitionTemplate(form.basic.competitionId, template.id)
     const url = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = template.fileName || `${template.templateName}_v${template.version}.docx`
+    link.download = template.fileName || 'template.docx'
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
@@ -926,6 +1057,8 @@ const loadRegistrationDetail = async () => {
       form.basic.competitionId = data.competitionId || registration.competitionId
       form.basic.projectName = registration.projectName
       form.basic.groupType = registration.groupType
+      form.basic.institutionLevelCode = registration.institutionLevelCode || ''
+      form.basic.hospitalTypeCode = registration.hospitalTypeCode || ''
       form.basic.projectLeaderName = registration.projectLeaderName || ''
       form.basic.projectLeaderPhone = registration.projectLeaderPhone || ''
       form.basic.projectLeaderTitle = registration.projectLeaderTitle || ''
@@ -938,8 +1071,11 @@ const loadRegistrationDetail = async () => {
       
       // 成员信息
       if (data.members && data.members.length > 0) {
-        form.members.participants = data.members.filter(m => m.role === 'PARTICIPANT')
+        form.members.leaders = data.members.filter(m => m.role === 'LEADER')
         form.members.mentors = data.members.filter(m => m.role === 'MENTOR')
+        form.members.participants = data.members
+          .filter(m => m.role === 'PARTICIPANT')
+          .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999))
       }
       
       // 活动说明
@@ -961,11 +1097,34 @@ const loadRegistrationDetail = async () => {
   }
 }
 
+const nextParticipantSortOrder = () => {
+  const orders = form.members.participants.map(p => p.sortOrder).filter(n => n != null && !Number.isNaN(n))
+  return orders.length ? Math.max(...orders) + 1 : 1
+}
+
+const addLeader = () => {
+  form.members.leaders.push({
+    name: '',
+    title: '',
+    department: '',
+    role: 'LEADER'
+  })
+}
+
+const removeLeader = (index) => {
+  form.members.leaders.splice(index, 1)
+}
+
 const addParticipant = () => {
+  if (form.members.participants.length >= MAX_PARTICIPANTS) {
+    ElMessage.warning(`参与人员最多 ${MAX_PARTICIPANTS} 人`)
+    return
+  }
   form.members.participants.push({
     name: '',
     title: '',
     department: '',
+    sortOrder: nextParticipantSortOrder(),
     role: 'PARTICIPANT'
   })
 }
@@ -1010,16 +1169,28 @@ const handleRegistrationFormPdfRemove = (file, fileList) => {
   form.materials.registrationFormPdf = fileList
 }
 
-const handleReportChange = (file, fileList) => {
+const handleReportDocChange = (file, fileList) => {
   if (file.size > 30 * 1024 * 1024) {
     ElMessage.error('文件大小不能超过30MB')
     return false
   }
-  form.materials.report = fileList
+  form.materials.reportDoc = fileList
 }
 
-const handleReportRemove = (file, fileList) => {
-  form.materials.report = fileList
+const handleReportDocRemove = (file, fileList) => {
+  form.materials.reportDoc = fileList
+}
+
+const handleReportPdfChange = (file, fileList) => {
+  if (file.size > 30 * 1024 * 1024) {
+    ElMessage.error('文件大小不能超过30MB')
+    return false
+  }
+  form.materials.reportPdf = fileList
+}
+
+const handleReportPdfRemove = (file, fileList) => {
+  form.materials.reportPdf = fileList
 }
 
 const handleEvidenceChange = (file, fileList) => {
@@ -1052,22 +1223,6 @@ const nextStep = async () => {
     valid = await basicFormRef.value.validate().catch(() => false)
     if (valid) {
       await saveBasicInfo()
-      // 负责人信息带入参与人员：名单中已有同名则跳过，否则填入第一个空行或追加
-      const leaderName = form.basic.projectLeaderName?.trim()
-      if (leaderName) {
-        const alreadyExists = form.members.participants.some(p => p.name?.trim() === leaderName)
-        if (!alreadyExists) {
-          const emptyIdx = form.members.participants.findIndex(p => !p.name?.trim())
-          if (emptyIdx >= 0) {
-            form.members.participants[emptyIdx].name = leaderName
-            form.members.participants[emptyIdx].title = form.basic.projectLeaderTitle || ''
-            form.members.participants[emptyIdx].role = 'PARTICIPANT'
-          } else if (form.members.participants.length === 0) {
-            form.members.participants.push({ name: leaderName, title: form.basic.projectLeaderTitle || '', department: '', role: 'PARTICIPANT' })
-          }
-          // 已有成员且全部非空、且无同名 → 不强行插入，避免打乱已填内容
-        }
-      }
     }
   } else if (currentStep.value === 1) {
     valid = await membersFormRef.value.validate().catch(() => false)
@@ -1118,7 +1273,8 @@ const collectMaterialIdsInForm = () => {
   }
   one(form.materials.registrationFormDoc)
   one(form.materials.registrationFormPdf)
-  one(form.materials.report)
+  one(form.materials.reportDoc)
+  one(form.materials.reportPdf)
   for (const it of form.materials.evidence) {
     if (it?.id != null) ids.add(Number(it.id))
   }
@@ -1198,20 +1354,43 @@ const performMaterialUploads = async () => {
     count++
   }
 
-  if (form.materials.report.length > 0 && form.materials.report[0].raw) {
-    const row = form.materials.report[0]
+  if (form.materials.reportDoc.length > 0 && form.materials.reportDoc[0].raw) {
+    const row = form.materials.reportDoc[0]
     const file = row.raw
     const formData = new FormData()
     formData.append('file', file)
-    formData.append('type', 'REPORT')
-    formData.append('contentType', file.type || 'application/octet-stream')
+    formData.append('type', 'REPORT_DOC')
     const res = await uploadMaterial(registrationId.value, formData)
-    assertApiOk(res, '成果报告书上传失败')
+    assertApiOk(res, '成果报告书 Word 上传失败')
     const picked = pickMaterialUploadResult(res.data)
     if (picked) {
       const { id } = picked
       trackedServerMaterialIds.value.add(id)
-      form.materials.report = [{
+      form.materials.reportDoc = [{
+        name: picked.fileName || row.name || '已上传文件',
+        id: picked.id,
+        url: picked.fileUrl,
+        uid: id,
+        status: 'success'
+      }]
+    }
+    count++
+  }
+
+  if (form.materials.reportPdf.length > 0 && form.materials.reportPdf[0].raw) {
+    const row = form.materials.reportPdf[0]
+    const file = row.raw
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('type', 'REPORT_PDF')
+    formData.append('contentType', file.type || 'application/pdf')
+    const res = await uploadMaterial(registrationId.value, formData)
+    assertApiOk(res, '成果报告书 PDF 上传失败')
+    const picked = pickMaterialUploadResult(res.data)
+    if (picked) {
+      const { id } = picked
+      trackedServerMaterialIds.value.add(id)
+      form.materials.reportPdf = [{
         name: picked.fileName || row.name || '已上传文件',
         id: picked.id,
         url: picked.fileUrl,
@@ -1261,28 +1440,43 @@ const performMaterialUploads = async () => {
   return count
 }
 
+const buildBasicUpdatePayload = () => ({
+  projectName: form.basic.projectName,
+  groupType: form.basic.groupType,
+  institutionLevelCode: form.basic.institutionLevelCode,
+  hospitalTypeCode: form.basic.hospitalTypeCode,
+  projectLeaderName: form.basic.projectLeaderName,
+  projectLeaderPhone: form.basic.projectLeaderPhone,
+  projectLeaderTitle: form.basic.projectLeaderTitle
+})
+
 const saveBasicInfo = async () => {
   try {
     if (!registrationId.value) {
-      // 创建报名
+      // 创建报名（创建接口仅保存赛事/项目名/组别，其余基本信息需再更新）
       const res = await createRegistration(form.basic)
       if (res.success && res.data) {
         registrationId.value = res.data.id
-        ElMessage.success('创建成功')
-        
+
         // 创建成功后，更新URL为编辑模式，避免刷新后丢失ID
         router.replace({
           name: 'RegisterForm',
           params: { id: res.data.id }
         })
-        
-        return true
+
+        const updateRes = await updateRegistration(registrationId.value, buildBasicUpdatePayload())
+        if (updateRes.success) {
+          ElMessage.success('创建成功')
+          return true
+        }
+        ElMessage.error(updateRes.message || '保存基本信息失败')
+        return false
       }
       ElMessage.error(res.message || '创建失败')
       return false
     } else {
       // 更新基本信息
-      const res = await updateRegistration(registrationId.value, form.basic)
+      const res = await updateRegistration(registrationId.value, buildBasicUpdatePayload())
       if (res.success) {
         ElMessage.success('保存成功')
         return true
@@ -1304,13 +1498,26 @@ const saveMembers = async () => {
   }
   
   try {
+    const participants = [...form.members.participants].sort(
+      (a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999)
+    )
     const members = [
-      ...form.members.participants,
-      ...form.members.mentors
+      ...form.members.leaders,
+      ...form.members.mentors,
+      ...participants
     ]
     const missingTitle = members.find(m => m.name?.trim() && !m.title?.trim())
     if (missingTitle) {
       ElMessage.warning(`请填写成员「${missingTitle.name}」的职称后再继续`)
+      return false
+    }
+    const missingSort = form.members.participants.find(p => p.name?.trim() && (p.sortOrder == null || p.sortOrder === ''))
+    if (missingSort) {
+      ElMessage.warning(`请填写参与人员「${missingSort.name}」的排序后再继续`)
+      return false
+    }
+    if (form.members.participants.length > MAX_PARTICIPANTS) {
+      ElMessage.warning(`参与人员最多 ${MAX_PARTICIPANTS} 人`)
       return false
     }
 
@@ -1426,6 +1633,13 @@ const saveDraft = async () => {
 
 const submitForm = async () => {
   try {
+    const basicValid = await basicFormRef.value.validate().catch(() => false)
+    if (!basicValid) {
+      ElMessage.warning('请完善基本信息（含项目负责人）后再提交')
+      currentStep.value = 0
+      return
+    }
+
     // 验证必填材料
     if (form.materials.registrationFormDoc.length === 0) {
       ElMessage.warning('请上传报名表 Word 文件')
@@ -1435,15 +1649,24 @@ const submitForm = async () => {
       ElMessage.warning('请上传报名表 PDF 文件（盖章扫描件）')
       return
     }
-    if (form.materials.report.length === 0) {
-      ElMessage.warning('请上传成果报告书')
+    if (form.materials.reportDoc.length === 0) {
+      ElMessage.warning('请上传成果报告书 Word 文件')
+      return
+    }
+    if (form.materials.reportPdf.length === 0) {
+      ElMessage.warning('请上传成果报告书 PDF 文件')
       return
     }
     
     // 校验成员信息：名字、职称为空视为无效
-    const allMembers = [...form.members.participants, ...form.members.mentors]
+    const allMembers = [
+      ...form.members.leaders,
+      ...form.members.mentors,
+      ...form.members.participants
+    ]
     const invalidName = allMembers.some(p => !p.name?.trim())
     const missingTitle = allMembers.find(p => p.name?.trim() && !p.title?.trim())
+    const missingSort = form.members.participants.find(p => p.name?.trim() && (p.sortOrder == null || p.sortOrder === ''))
     if (invalidName) {
       ElMessage.warning('成员信息中存在未填写姓名的记录，请补充后再提交')
       currentStep.value = 1
@@ -1451,6 +1674,16 @@ const submitForm = async () => {
     }
     if (missingTitle) {
       ElMessage.warning(`请填写成员「${missingTitle.name}」的职称后再提交`)
+      currentStep.value = 1
+      return
+    }
+    if (missingSort) {
+      ElMessage.warning(`请填写参与人员「${missingSort.name}」的排序后再提交`)
+      currentStep.value = 1
+      return
+    }
+    if (form.members.participants.length > MAX_PARTICIPANTS) {
+      ElMessage.warning(`参与人员最多 ${MAX_PARTICIPANTS} 人`)
       currentStep.value = 1
       return
     }
@@ -1600,18 +1833,7 @@ const goBack = () => {
 }
 
 onMounted(async () => {
-  loadData()
-  // 加载机构等级，用于基层组限制
-  if (userStore.institutionId) {
-    try {
-      const res = await getInstitution(userStore.institutionId)
-      if (res.success && res.data) {
-        institutionLevel.value = res.data.level || ''
-      }
-    } catch (e) {
-      console.error('加载机构等级失败:', e)
-    }
-  }
+  await loadData()
 })
 </script>
 

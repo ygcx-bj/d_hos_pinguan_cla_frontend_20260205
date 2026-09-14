@@ -255,7 +255,8 @@ const menuItems = computed(() => {
               { path: '/committee/competitions', title: '赛事列表' },
               { path: '/committee/create-competition', title: '创建赛事' },
               { path: '/committee/switch-competition', title: '切换赛事' },
-              { path: '/ops/settings', title: '规则设置' }
+              { path: '/ops/settings', title: '规则设置' },
+              { path: '/ops/dictionaries', title: '字典配置' }
             ]
           },
           // 二级：历史数据（无三级）
@@ -273,7 +274,6 @@ const menuItems = computed(() => {
         icon: 'Tools',
         children: [
           { path: '/ops/templates', title: '系统模版管理' },
-          { path: '/ops/dictionaries', title: '字典管理' },
           { path: '/ops/datasource', title: '数据源管理' }
         ]
       })

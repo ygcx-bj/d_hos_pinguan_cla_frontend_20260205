@@ -297,7 +297,7 @@ const routes = [
         path: 'dictionaries',
         name: 'Dictionaries',
         component: () => import('@/views/ops/Dictionaries.vue'),
-        meta: { title: '字典管理' }
+        meta: { title: '字典配置' }
       },
       {
         path: 'templates',
