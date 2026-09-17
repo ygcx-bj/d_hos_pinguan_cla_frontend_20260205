@@ -58,7 +58,7 @@
                   <span :class="['rank-badge', `rank-${row.rank}`]">{{ row.rank }}</span>
                 </template>
               </el-table-column>
-              <el-table-column prop="registrationCode" label="编号" width="72" align="center" />
+              <el-table-column prop="registrationId" label="项目编号" width="90" align="center" />
               <el-table-column prop="projectName" label="项目名称" min-width="160" show-overflow-tooltip />
               <el-table-column prop="institutionName" label="参赛机构" width="140" show-overflow-tooltip />
               <el-table-column label="类型" width="72" align="center">

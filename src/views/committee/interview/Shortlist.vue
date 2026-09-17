@@ -4,341 +4,106 @@
     <!-- 赛事进度条 -->
     <StageProgress />
 
-    <!-- 入围操作场景 + 规则与快照：合并为一块，默认折叠 -->
-    <el-card class="config-card config-collapse-card" shadow="hover" :body-style="{ padding: 0 }">
-      <el-collapse v-model="configCollapseActive" class="config-collapse">
-        <el-collapse-item name="config">
-          <template #title>
-            <div class="collapse-title-row">
-              <span class="card-title">入围规则与排名快照（{{ stageShortlistTitle }}）</span>
-              <el-tag type="info" effect="plain" size="small">{{ stageShortlistTitle }}</el-tag>
-              <el-tag type="warning" size="small">需先「计算排名」</el-tag>
-            </div>
-          </template>
-
-          <div class="config-collapse-body">
-            <div class="context-switch-wrap">
-              <div class="context-switch-head">
-                <span class="context-switch-title">入围操作场景</span>
-                <el-tag type="info" effect="plain" size="small">书审与面谈阶段切换</el-tag>
-              </div>
-              <el-radio-group
-                v-model="rankStage"
-                size="large"
-                class="context-radio-group"
-                @change="onRankStageChange"
-              >
-                <el-radio-button value="BOOK">书审入围</el-radio-button>
-                <el-radio-button value="INTERVIEW">面谈入围</el-radio-button>
-                <!-- 决赛入围暂不上线 -->
-              </el-radio-group>
-              <p class="context-hint">
-                书审场景对应基层+综合；面谈场景对应进阶组。列表、统计与配置随场景切换。
-              </p>
-            </div>
-
-            <el-form label-width="120px">
-        <el-form-item label="当前场景">
-          <div style="display: flex; align-items: center; width: 100%; gap: 0;">
-            <span class="scene-current-value">{{ stageShortlistTitle }}</span>
-            <el-text type="warning" style="margin-left: 10px; font-size: 12px;" size="small">
-              仅写入「{{ stageLabel }}」快照
-            </el-text>
-            <div style="margin-left: auto; display: flex; align-items: center; gap: 8px;">
-              <div v-if="computing" style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 220px;">
-                <el-progress
-                  :percentage="computeProgress"
-                  :striped="true"
-                  :striped-flow="true"
-                  :duration="10"
-                  style="width: 220px;"
-                />
-                <el-text type="primary" size="small">{{ computeProgressMsg || computeStatusText }}</el-text>
-              </div>
-              <el-button
-                type="primary"
-                :loading="computing"
-                @click="handleComputeRanking"
-              >
-                计算排名
-              </el-button>
-              <el-tooltip
-                :content="canExportScoreSheet ? '下载当前场景打分明细（.xlsx）' : '请先点击「计算排名」生成快照后再导出'"
-                placement="top"
-              >
-                <span style="display: inline-block">
-                  <el-button
-                    :disabled="!canExportScoreSheet"
-                    :loading="exportingScoreSheet"
-                    @click="handleExportScoreSheet"
-                  >
-                    导出打分 Excel
-                  </el-button>
-                </span>
-              </el-tooltip>
-            </div>
-          </div>
-        </el-form-item>
-
-        <!-- 书审：范围 + 仅「各组独立」时展示基层/综合配置 -->
-        <template v-if="rankStage === 'BOOK'">
-          <el-form-item label="书审范围">
-            <div v-loading="bookScopeLoading" class="book-scope-box book-scope-box--compact">
-              <div class="book-scope-row">
-                <el-radio-group v-model="bookScopeForm.scope" size="default">
-                  <el-radio value="PER_GROUP">各组独立</el-radio>
-                  <el-radio value="UNIFIED">统一入围</el-radio>
-                </el-radio-group>
-                <template v-if="bookScopeForm.scope === 'UNIFIED'">
-                  <el-select
-                    v-model="bookScopeForm.unifiedMode"
-                    style="width: 100px; margin-left: 8px"
-                  >
-                    <el-option label="比例" value="RATIO" />
-                    <el-option label="人数" value="COUNT" />
-                  </el-select>
-                  <el-input-number
-                    v-model="bookScopeForm.unifiedValue"
-                    :min="bookScopeForm.unifiedMode === 'RATIO' ? 0.01 : 1"
-                    :max="bookScopeForm.unifiedMode === 'RATIO' ? 1 : 99999"
-                    :step="bookScopeForm.unifiedMode === 'RATIO' ? 0.01 : 1"
-                    :precision="bookScopeForm.unifiedMode === 'RATIO' ? 2 : 0"
-                    style="width: 120px; margin-left: 8px"
-                  />
-                </template>
-                <el-button
-                  type="primary"
-                  :loading="bookScopeSaving"
-                  style="margin-left: 12px"
-                  @click="handleSaveBookScope"
-                >
-                  保存
-                </el-button>
-              </div>
-              <p v-if="bookScopeForm.scope === 'UNIFIED'" class="book-scope-one-line">
-                基层与综合组合并排序，按上值取线；无需再配分组行。
-              </p>
-            </div>
-          </el-form-item>
-
-          <el-form-item v-if="bookScopeForm.scope === 'PER_GROUP'" label="分组入围">
-            <el-table
-              v-loading="configLoading"
-              :data="configRowsBookPerGroup"
-              border
-              size="small"
-              class="config-table"
-            >
-              <el-table-column label="组别" width="100">
-                <template #default="{ row }">
-                  {{ getGroupTypeLabel(row.groupType) }}
-                </template>
-              </el-table-column>
-              <el-table-column label="模式" width="130">
-                <template #default="{ row }">
-                  <el-select v-model="row.mode" size="small" style="width: 118px">
-                    <el-option label="比例" value="RATIO" />
-                    <el-option label="前N名" value="COUNT" />
-                  </el-select>
-                </template>
-              </el-table-column>
-              <el-table-column label="值" min-width="180">
-                <template #default="{ row }">
-                  <el-input-number
-                    v-model="row.value"
-                    :min="0"
-                    :max="row.mode === 'RATIO' ? 1 : 9999"
-                    :step="row.mode === 'RATIO' ? 0.01 : 1"
-                    :precision="row.mode === 'RATIO' ? 2 : 0"
-                    size="small"
-                    style="width: 120px"
-                  />
-                  <span v-if="row.mode === 'RATIO'" class="table-cell-hint">0～1</span>
-                </template>
-              </el-table-column>
-              <el-table-column label="操作" width="88" align="center">
-                <template #default="{ row }">
-                  <el-button type="primary" link size="small" @click="saveGroupConfig(row)">保存</el-button>
-                </template>
-              </el-table-column>
-            </el-table>
-            <el-text class="form-footnote" type="info" size="small">
-              基层、综合各保存一行；改后点下方「刷新数据」。
-            </el-text>
-          </el-form-item>
-        </template>
-
-        <!-- 面谈：仅进阶组；组合分与入围同一语境，避免与「统一入围」混淆 -->
-        <template v-else>
-          <el-form-item label="组合分">
-            <div v-loading="advancedConfigLoading" class="advanced-ranking-box advanced-ranking-box--compact">
-              <div class="interview-config-row">
-                <span class="inline-label">书审</span>
-                <el-input-number
-                  v-model="advancedRankingForm.bookWeight"
-                  :min="0"
-                  :max="1"
-                  :step="0.05"
-                  :precision="2"
-                  size="small"
-                  style="width: 110px"
-                />
-                <span class="inline-label">面谈</span>
-                <el-input-number
-                  v-model="advancedRankingForm.interviewWeight"
-                  :min="0"
-                  :max="1"
-                  :step="0.05"
-                  :precision="2"
-                  size="small"
-                  style="width: 110px"
-                />
-                <el-select
-                  v-model="advancedRankingForm.rankingMode"
-                  size="small"
-                  style="width: 200px; margin-left: 8px"
-                >
-                  <el-option label="先调整后加权（推荐）" value="ADJUST_THEN_WEIGHT" />
-                  <el-option label="先加权后调整" value="WEIGHT_THEN_ADJUST" />
-                </el-select>
-                <el-button
-                  type="primary"
-                  size="small"
-                  :loading="advancedConfigSaving"
-                  style="margin-left: 8px"
-                  @click="handleSaveAdvancedRankingConfig"
-                >
-                  保存
-                </el-button>
-                <el-text
-                  v-if="advancedWeightSumOk"
-                  type="success"
-                  size="small"
-                  style="margin-left: 8px"
-                >
-                  权重合计=1
-                </el-text>
-                <el-text v-else type="warning" size="small" style="margin-left: 8px">
-                  权重需合计为 1
-                </el-text>
-              </div>
-              <p class="advanced-one-line">
-                仅进阶组：先书审「计算排名」再面谈「计算排名」，再配下方入围线。
-              </p>
-            </div>
-          </el-form-item>
-
-          <el-form-item label="进阶入围">
-            <el-table
-              v-loading="configLoading"
-              :data="configRowsInterview"
-              border
-              size="small"
-              class="config-table"
-            >
-              <el-table-column label="组别" width="100">
-                <template #default="{ row }">
-                  {{ getGroupTypeLabel(row.groupType) }}
-                </template>
-              </el-table-column>
-              <el-table-column label="模式" width="130">
-                <template #default="{ row }">
-                  <el-select v-model="row.mode" size="small" style="width: 118px">
-                    <el-option label="比例" value="RATIO" />
-                    <el-option label="前N名" value="COUNT" />
-                  </el-select>
-                </template>
-              </el-table-column>
-              <el-table-column label="值" min-width="180">
-                <template #default="{ row }">
-                  <el-input-number
-                    v-model="row.value"
-                    :min="0"
-                    :max="row.mode === 'RATIO' ? 1 : 9999"
-                    :step="row.mode === 'RATIO' ? 0.01 : 1"
-                    :precision="row.mode === 'RATIO' ? 2 : 0"
-                    size="small"
-                    style="width: 120px"
-                  />
-                  <span v-if="row.mode === 'RATIO'" class="table-cell-hint">0～1</span>
-                </template>
-              </el-table-column>
-              <el-table-column label="操作" width="88" align="center">
-                <template #default="{ row }">
-                  <el-button type="primary" link size="small" @click="saveGroupConfig(row)">保存</el-button>
-                </template>
-              </el-table-column>
-            </el-table>
-            <el-text class="form-footnote" type="info" size="small">
-              仅一条；保存后刷新列表。
-            </el-text>
-          </el-form-item>
-        </template>
-
+    <el-card class="toolbar-card" shadow="never">
+      <el-form inline class="toolbar-form">
         <el-form-item>
-          <el-button type="primary" :loading="loading" icon="Refresh" @click="loadData">刷新数据</el-button>
-          <el-button :disabled="projects.length === 0" icon="Download" @click="exportList">导出入围名单</el-button>
+          <el-radio-group v-model="rankStage" size="default" @change="onRankStageChange">
+            <el-radio-button value="BOOK">书审入围</el-radio-button>
+            <el-radio-button value="INTERVIEW">面谈入围</el-radio-button>
+          </el-radio-group>
         </el-form-item>
-            </el-form>
-          </div>
-        </el-collapse-item>
-      </el-collapse>
-    </el-card>
-
-    <!-- 筛选条件 -->
-    <el-card class="filter-card" shadow="hover">
-      <div class="filter-bar">
-        <el-form inline>
-          <el-form-item label="组别">
-            <el-select
-              v-model="filters.groupType"
-              placeholder="全部组别"
-              clearable
-              style="width: 150px"
-              @change="loadData"
-            >
-              <el-option
-                v-for="opt in groupFilterOptions"
-                :key="opt.value"
-                :label="opt.label"
-                :value="opt.value"
-              />
-            </el-select>
-          </el-form-item>
-
-          <el-form-item label="搜索">
-            <el-input
-              v-model="filters.projectName"
-              placeholder="搜索项目名称"
-              clearable
-              style="width: 250px"
-            >
-              <template #prefix>
-                <el-icon><Search /></el-icon>
-              </template>
-            </el-input>
-          </el-form-item>
-
-          <el-form-item label="状态">
-            <el-select
-              v-model="filters.shortlistStatus"
-              placeholder="全部状态"
-              clearable
-              style="width: 180px"
-            >
-              <el-option label="已入围" value="shortlisted" />
-              <el-option label="未入围" value="not-shortlisted" />
-              <el-option label="待评分/待面谈" value="pending-interview" />
-            </el-select>
-          </el-form-item>
-        </el-form>
-        <div class="filter-extra-actions">
-          <el-button @click="statsDialogVisible = true">
-            入围统计 · {{ rankStage === 'BOOK' ? '基层+综合' : '进阶组' }}
+        <el-form-item>
+          <el-button type="primary" :loading="computing" @click="handleComputeRanking">
+            计算排名
           </el-button>
-          <el-button @click="ruleDialogVisible = true">规则说明（An / B / Cn / D）</el-button>
-        </div>
-      </div>
+        </el-form-item>
+        <el-form-item v-if="computing" class="toolbar-progress">
+          <el-progress
+            :percentage="computeProgress"
+            :striped="true"
+            :striped-flow="true"
+            :duration="10"
+            style="width: 160px;"
+          />
+          <el-text type="primary" size="small">{{ computeProgressMsg || computeStatusText }}</el-text>
+        </el-form-item>
+        <el-form-item v-else class="toolbar-snapshot">
+          <el-text v-if="snapshotTimeText" type="info" size="small">快照 {{ snapshotTimeText }}</el-text>
+          <el-text v-else type="warning" size="small">暂无快照</el-text>
+        </el-form-item>
+        <el-form-item>
+          <el-tooltip
+            :content="canExportScoreSheet ? '下载当前场景打分明细（.xlsx）' : '请先计算排名后再导出'"
+            placement="top"
+          >
+            <span style="display: inline-block">
+              <el-button
+                :disabled="!canExportScoreSheet"
+                :loading="exportingScoreSheet"
+                @click="handleExportScoreSheet"
+              >
+                导出打分
+              </el-button>
+            </span>
+          </el-tooltip>
+        </el-form-item>
+        <el-form-item>
+          <el-button @click="configDialogVisible = true">入围配置</el-button>
+        </el-form-item>
+        <el-form-item label="组别">
+          <el-select
+            v-model="filters.groupType"
+            placeholder="全部组别"
+            clearable
+            style="width: 120px"
+            @change="loadData"
+          >
+            <el-option
+              v-for="opt in groupFilterOptions"
+              :key="opt.value"
+              :label="opt.label"
+              :value="opt.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="项目编号">
+          <el-input
+            v-model="filters.registrationId"
+            placeholder="请输入项目编号"
+            clearable
+            style="width: 140px"
+          />
+        </el-form-item>
+        <el-form-item label="搜索">
+          <el-input
+            v-model="filters.projectName"
+            placeholder="项目名称"
+            clearable
+            style="width: 160px"
+          >
+            <template #prefix>
+              <el-icon><Search /></el-icon>
+            </template>
+          </el-input>
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select
+            v-model="filters.shortlistStatus"
+            placeholder="全部状态"
+            clearable
+            style="width: 130px"
+          >
+            <el-option label="已入围" value="shortlisted" />
+            <el-option label="未入围" value="not-shortlisted" />
+            <el-option label="待评分/待面谈" value="pending-interview" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button @click="resetFilters">重置</el-button>
+          <el-button :loading="loading" icon="Refresh" @click="loadData">刷新</el-button>
+          <el-button :disabled="projects.length === 0" icon="Download" @click="exportList">导出名单</el-button>
+        </el-form-item>
+      </el-form>
     </el-card>
     </div>
 
@@ -347,21 +112,17 @@
       <template #header>
         <div class="card-header">
           <span class="card-title">{{ stageShortlistTitle }} · 调整分与操作</span>
-          <div>
-            <el-tag type="info">快照阶段：{{ stageLabel }}</el-tag>
+          <div class="card-header-actions">
+            <el-button type="primary" link @click="statsDialogVisible = true">
+              入围统计 · {{ rankStage === 'BOOK' ? '基层+综合' : '进阶组' }}
+            </el-button>
+            <el-button type="primary" link @click="ruleDialogVisible = true">
+              <el-icon style="margin-right: 4px"><QuestionFilled /></el-icon>
+              规则说明（An / B / Cn / D）
+            </el-button>
           </div>
         </div>
       </template>
-
-      <el-alert
-        v-if="!loading && currentRankEmpty"
-        type="warning"
-        :closable="false"
-        show-icon
-        style="margin-bottom: 12px"
-      >
-        暂无排名数据，请先触发算分计算
-      </el-alert>
 
       <FillTableArea v-slot="{ height }">
       <el-table
@@ -399,6 +160,42 @@
             <span v-else style="color: #909399">-</span>
           </template>
         </el-table-column>
+
+        <el-table-column prop="registrationId" label="项目编号" width="90" align="center" />
+
+        <el-table-column prop="projectName" label="项目名称" min-width="200" show-overflow-tooltip />
+
+        <el-table-column label="书审/面谈" width="130" align="center">
+          <template #default="{ row }">
+            <div class="score-detail">
+              <div class="score-item">
+                <span class="score-label">书审</span>
+                <span
+                  class="score-value"
+                  :style="{ color: getScoreColor(row.bookScore) }"
+                >
+                  {{ row.bookScore != null ? row.bookScore.toFixed(1) : '-' }}
+                </span>
+              </div>
+              <div class="score-item">
+                <span class="score-label">面谈</span>
+                <span
+                  class="score-value"
+                  :style="{ color: getScoreColor(row.interviewScore) }"
+                >
+                  {{ row.interviewScore != null ? row.interviewScore.toFixed(1) : '-' }}
+                </span>
+              </div>
+            </div>
+          </template>
+        </el-table-column>
+
+        <el-table-column
+          prop="institutionName"
+          label="医疗机构"
+          min-width="180"
+          show-overflow-tooltip
+        />
 
         <el-table-column width="150" align="center">
           <template #header>
@@ -457,58 +254,6 @@
                 </span>
               </div>
             </div>
-          </template>
-        </el-table-column>
-
-        <!-- 书审/面谈参考（跨阶段汇总） -->
-        <el-table-column label="书审/面谈" width="130" align="center">
-          <template #default="{ row }">
-            <div class="score-detail">
-              <div class="score-item">
-                <span class="score-label">书审</span>
-                <span
-                  class="score-value"
-                  :style="{ color: getScoreColor(row.bookScore) }"
-                >
-                  {{ row.bookScore != null ? row.bookScore.toFixed(1) : '-' }}
-                </span>
-              </div>
-              <div class="score-item">
-                <span class="score-label">面谈</span>
-                <span
-                  class="score-value"
-                  :style="{ color: getScoreColor(row.interviewScore) }"
-                >
-                  {{ row.interviewScore != null ? row.interviewScore.toFixed(1) : '-' }}
-                </span>
-              </div>
-            </div>
-          </template>
-        </el-table-column>
-
-        <!-- 项目名称 -->
-        <el-table-column prop="projectName" label="项目名称" min-width="220" show-overflow-tooltip />
-
-        <!-- 医疗机构 -->
-        <el-table-column
-          prop="institutionName"
-          label="医疗机构"
-          min-width="200"
-          show-overflow-tooltip
-        />
-
-        <!-- 机构等级 -->
-        <el-table-column
-          prop="institutionLevel"
-          label="机构等级"
-          width="120"
-          align="center"
-        >
-          <template #default="{ row }">
-            <el-tag v-if="row.institutionLevel" type="success" size="small">
-              {{ row.institutionLevel }}
-            </el-tag>
-            <span v-else>-</span>
           </template>
         </el-table-column>
 
@@ -583,6 +328,190 @@
         />
       </div>
     </el-card>
+
+    <!-- 入围配置弹窗 -->
+    <el-dialog
+      v-model="configDialogVisible"
+      :title="'入围规则配置 · ' + stageShortlistTitle"
+      width="720px"
+      destroy-on-close
+      class="config-dialog"
+    >
+      <el-form label-width="100px" class="config-dialog-form">
+        <template v-if="rankStage === 'BOOK'">
+          <el-form-item label="书审范围">
+            <div v-loading="bookScopeLoading" class="book-scope-box book-scope-box--compact">
+              <div class="book-scope-row">
+                <el-radio-group v-model="bookScopeForm.scope" size="default">
+                  <el-radio value="PER_GROUP">各组独立</el-radio>
+                  <el-radio value="UNIFIED">统一入围</el-radio>
+                </el-radio-group>
+                <template v-if="bookScopeForm.scope === 'UNIFIED'">
+                  <el-select v-model="bookScopeForm.unifiedMode" style="width: 100px; margin-left: 8px">
+                    <el-option label="比例" value="RATIO" />
+                    <el-option label="人数" value="COUNT" />
+                  </el-select>
+                  <el-input-number
+                    v-model="bookScopeForm.unifiedValue"
+                    :min="bookScopeForm.unifiedMode === 'RATIO' ? 0.01 : 1"
+                    :max="bookScopeForm.unifiedMode === 'RATIO' ? 1 : 99999"
+                    :step="bookScopeForm.unifiedMode === 'RATIO' ? 0.01 : 1"
+                    :precision="bookScopeForm.unifiedMode === 'RATIO' ? 2 : 0"
+                    style="width: 120px; margin-left: 8px"
+                  />
+                </template>
+                <el-button
+                  type="primary"
+                  :loading="bookScopeSaving"
+                  style="margin-left: 12px"
+                  @click="handleSaveBookScope"
+                >
+                  保存
+                </el-button>
+              </div>
+            </div>
+          </el-form-item>
+
+          <el-form-item v-if="bookScopeForm.scope === 'PER_GROUP'" label="分组入围">
+            <el-table
+              v-loading="configLoading"
+              :data="configRowsBookPerGroup"
+              border
+              size="small"
+              class="config-table"
+            >
+              <el-table-column label="组别" width="100">
+                <template #default="{ row }">{{ getGroupTypeLabel(row.groupType) }}</template>
+              </el-table-column>
+              <el-table-column label="模式" width="130">
+                <template #default="{ row }">
+                  <el-select v-model="row.mode" size="small" style="width: 118px">
+                    <el-option label="比例" value="RATIO" />
+                    <el-option label="前N名" value="COUNT" />
+                  </el-select>
+                </template>
+              </el-table-column>
+              <el-table-column label="值" min-width="180">
+                <template #default="{ row }">
+                  <el-input-number
+                    v-model="row.value"
+                    :min="0"
+                    :max="row.mode === 'RATIO' ? 1 : 9999"
+                    :step="row.mode === 'RATIO' ? 0.01 : 1"
+                    :precision="row.mode === 'RATIO' ? 2 : 0"
+                    size="small"
+                    style="width: 120px"
+                  />
+                  <span v-if="row.mode === 'RATIO'" class="table-cell-hint">0～1</span>
+                </template>
+              </el-table-column>
+              <el-table-column label="操作" width="88" align="center">
+                <template #default="{ row }">
+                  <el-button type="primary" link size="small" @click="saveGroupConfig(row)">保存</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </el-form-item>
+        </template>
+
+        <template v-else>
+          <el-form-item label="组合分">
+            <div v-loading="advancedConfigLoading" class="advanced-ranking-box advanced-ranking-box--compact">
+              <div class="interview-config-row">
+                <span class="inline-label">书审</span>
+                <el-input-number
+                  v-model="advancedRankingForm.bookWeight"
+                  :min="0"
+                  :max="1"
+                  :step="0.05"
+                  :precision="2"
+                  size="small"
+                  style="width: 110px"
+                />
+                <span class="inline-label">面谈</span>
+                <el-input-number
+                  v-model="advancedRankingForm.interviewWeight"
+                  :min="0"
+                  :max="1"
+                  :step="0.05"
+                  :precision="2"
+                  size="small"
+                  style="width: 110px"
+                />
+                <el-select
+                  v-model="advancedRankingForm.rankingMode"
+                  size="small"
+                  style="width: 200px; margin-left: 8px"
+                >
+                  <el-option label="先调整后加权（推荐）" value="ADJUST_THEN_WEIGHT" />
+                  <el-option label="先加权后调整" value="WEIGHT_THEN_ADJUST" />
+                </el-select>
+                <el-button
+                  type="primary"
+                  size="small"
+                  :loading="advancedConfigSaving"
+                  style="margin-left: 8px"
+                  @click="handleSaveAdvancedRankingConfig"
+                >
+                  保存
+                </el-button>
+                <el-text v-if="advancedWeightSumOk" type="success" size="small" style="margin-left: 8px">
+                  权重合计=1
+                </el-text>
+                <el-text v-else type="warning" size="small" style="margin-left: 8px">
+                  权重需合计为 1
+                </el-text>
+              </div>
+            </div>
+          </el-form-item>
+
+          <el-form-item label="进阶入围">
+            <el-table
+              v-loading="configLoading"
+              :data="configRowsInterview"
+              border
+              size="small"
+              class="config-table"
+            >
+              <el-table-column label="组别" width="100">
+                <template #default="{ row }">{{ getGroupTypeLabel(row.groupType) }}</template>
+              </el-table-column>
+              <el-table-column label="模式" width="130">
+                <template #default="{ row }">
+                  <el-select v-model="row.mode" size="small" style="width: 118px">
+                    <el-option label="比例" value="RATIO" />
+                    <el-option label="前N名" value="COUNT" />
+                  </el-select>
+                </template>
+              </el-table-column>
+              <el-table-column label="值" min-width="180">
+                <template #default="{ row }">
+                  <el-input-number
+                    v-model="row.value"
+                    :min="0"
+                    :max="row.mode === 'RATIO' ? 1 : 9999"
+                    :step="row.mode === 'RATIO' ? 0.01 : 1"
+                    :precision="row.mode === 'RATIO' ? 2 : 0"
+                    size="small"
+                    style="width: 120px"
+                  />
+                  <span v-if="row.mode === 'RATIO'" class="table-cell-hint">0～1</span>
+                </template>
+              </el-table-column>
+              <el-table-column label="操作" width="88" align="center">
+                <template #default="{ row }">
+                  <el-button type="primary" link size="small" @click="saveGroupConfig(row)">保存</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </el-form-item>
+        </template>
+      </el-form>
+      <template #footer>
+        <el-text type="info" size="small">修改配置后请点击工具栏「刷新」更新列表</el-text>
+        <el-button type="primary" @click="configDialogVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
 
     <!-- 入围统计弹窗 -->
     <el-dialog
@@ -1057,18 +986,11 @@ import { getCurrentCompetitionId, getCurrentCompetitionIdSync } from '@/utils/co
 const competitionId = ref(getCurrentCompetitionIdSync())
 const statsDialogVisible = ref(false)
 const ruleDialogVisible = ref(false)
-/** 入围配置折叠：默认收起，展开后可切换场景并改规则 */
-const configCollapseActive = ref([])
+const configDialogVisible = ref(false)
 
 /** 排名快照阶段：与后台 stage 一致 */
 const rankStage = ref('BOOK')
 
-/** 当前 stage 对应的排名快照是否为空（用于提示用户触发算分） */
-const bookRankEmpty  = ref(false)
-const interviewRankEmpty = ref(false)
-const currentRankEmpty = computed(() =>
-  rankStage.value === 'BOOK' ? bookRankEmpty.value : interviewRankEmpty.value
-)
 const exportingScoreSheet = ref(false)
 
 const { computing, statusText: computeStatusText, progress: computeProgress, progressMsg: computeProgressMsg, triggerCompute } = useComputeRanking(
@@ -1105,6 +1027,7 @@ const advancedWeightSumOk = computed(() => {
 
 const filters = ref({
   groupType: '',
+  registrationId: '',
   projectName: '',
   shortlistStatus: ''
 })
@@ -1310,6 +1233,11 @@ const filteredProjects = computed(() => {
     list = list.filter(p => p.groupType === filters.value.groupType)
   }
 
+  if (filters.value.registrationId?.trim()) {
+    const idKw = filters.value.registrationId.trim()
+    list = list.filter(p => String(p.registrationId ?? '').includes(idKw))
+  }
+
   if (filters.value.projectName) {
     const keyword = filters.value.projectName.toLowerCase()
     list = list.filter(p => (p.projectName || '').toLowerCase().includes(keyword))
@@ -1334,7 +1262,7 @@ const pagedProjects = computed(() => {
 })
 
 watch(
-  () => [filters.value.groupType, filters.value.projectName, filters.value.shortlistStatus, rankStage.value],
+  () => [filters.value.groupType, filters.value.registrationId, filters.value.projectName, filters.value.shortlistStatus, rankStage.value],
   () => { currentPage.value = 1 }
 )
 
@@ -1342,6 +1270,17 @@ watch(filteredProjects, (list) => {
   const maxPage = Math.max(1, Math.ceil(list.length / pageSize.value) || 1)
   if (currentPage.value > maxPage) currentPage.value = maxPage
 })
+
+function resetFilters() {
+  filters.value = {
+    groupType: '',
+    registrationId: '',
+    projectName: '',
+    shortlistStatus: ''
+  }
+  currentPage.value = 1
+  loadData()
+}
 
 function buildSegmentStats(list) {
   const eligible = list.filter(p => p.adjustedScore != null)
@@ -1647,16 +1586,12 @@ async function loadData() {
         bookMap.set(r.registrationId, r.avgTotal != null ? Number(r.avgTotal) : null)
       })
     }
-    bookRankEmpty.value = bookMap.size === 0
-
     const interviewMap = new Map()
     if (intRes.success && Array.isArray(intRes.data)) {
       intRes.data.forEach(r => {
         interviewMap.set(r.registrationId, r.avgTotal != null ? Number(r.avgTotal) : null)
       })
     }
-    interviewRankEmpty.value = interviewMap.size === 0
-
     if (!slRes.success) {
       ElMessage.error(slRes.message || '加载入围名单失败')
       projects.value = []
@@ -1945,6 +1880,7 @@ function exportList() {
   const csvContent = [
     [
       '排名',
+      '项目编号',
       '项目名称',
       '医疗机构',
       '组别',
@@ -1959,6 +1895,7 @@ function exportList() {
     ...filteredProjects.value.map(p => {
       return [
         p.irank != null ? p.irank : '-',
+        p.registrationId ?? '-',
         p.projectName,
         p.institutionName,
         getGroupTypeLabel(p.groupType),
@@ -2181,107 +2118,40 @@ onMounted(async () => {
 .shortlist-management {
 }
 
-.config-collapse-card {
-  border: 1px solid var(--el-color-primary-light-5);
-  background: linear-gradient(180deg, var(--el-color-primary-light-9) 0%, var(--el-bg-color) 48%);
+.toolbar-card :deep(.el-card__body) {
+  padding: 12px 16px;
 }
 
-.config-collapse {
-  border: none;
-}
-
-.config-collapse :deep(.el-collapse-item__header) {
-  height: auto;
-  min-height: 48px;
-  padding: 0 16px;
-  line-height: 1.4;
-  font-weight: 600;
-  border-bottom: none;
-}
-
-.config-collapse :deep(.el-collapse-item__wrap) {
-  border-bottom: none;
-}
-
-.config-collapse :deep(.el-collapse-item__content) {
-  padding-bottom: 0;
-}
-
-.collapse-title-row {
+.toolbar-form {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  flex-wrap: wrap;
-  flex: 1;
-  gap: 8px 10px;
-  padding: 8px 0;
+  gap: 4px 0;
 }
 
-.config-collapse-body {
-  padding: 4px 16px 16px;
-}
-
-.context-switch-wrap {
-  padding: 4px 4px 12px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-}
-
-.context-switch-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.context-switch-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.context-radio-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.context-radio-group :deep(.el-radio-button__inner) {
-  min-width: 112px;
-}
-
-.context-hint {
-  margin: 12px 0 0;
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-  line-height: 1.6;
-}
-
-/* 「当前场景」与文案同一视觉层级，避免像按钮 */
-.scene-current-value {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--el-text-color-primary);
-  line-height: 22px;
-  vertical-align: middle;
-}
-
-.filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
-
-.filter-bar :deep(.el-form-item) {
+.toolbar-form :deep(.el-form-item) {
   margin-bottom: 0;
+  margin-right: 12px;
 }
 
-.filter-extra-actions {
+.toolbar-progress {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  padding-top: 2px;
+}
+
+.toolbar-snapshot :deep(.el-form-item__content) {
+  line-height: 32px;
+}
+
+.card-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.config-dialog-form :deep(.el-form-item:last-child) {
+  margin-bottom: 0;
 }
 
 .rule-doc {
@@ -2320,11 +2190,6 @@ onMounted(async () => {
   vertical-align: -2px;
   cursor: help;
   color: var(--el-text-color-secondary);
-}
-
-.config-card,
-.filter-card {
-  margin-bottom: 20px;
 }
 
 .card-header {
