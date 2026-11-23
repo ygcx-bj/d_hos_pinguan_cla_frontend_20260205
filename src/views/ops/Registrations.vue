@@ -330,16 +330,16 @@
             </el-tag>
           </el-descriptions-item>
           <el-descriptions-item label="项目负责人">
-            {{ detailRegistration.projectLeaderName || '-' }}
+            {{ displayProjectLeaderName }}
           </el-descriptions-item>
           <el-descriptions-item label="联系方式">
-            {{ detailRegistration.projectLeaderPhone || '-' }}
+            {{ displayProjectLeaderPhone }}
           </el-descriptions-item>
           <el-descriptions-item label="项目负责人职称">
-            {{ detailRegistration.projectLeaderTitle || '-' }}
+            {{ displayProjectLeaderTitle }}
           </el-descriptions-item>
           <el-descriptions-item label="报名人">
-            {{ currentDetail.registration?.applicantName || currentDetail.applicantName || currentDetail._applicantName || '-' }}
+            {{ displayApplicantName }}
           </el-descriptions-item>
           <el-descriptions-item label="提交时间">
             {{ formatDate(currentDetail.registration?.submittedAt || currentDetail.submittedAt) }}
@@ -603,6 +603,43 @@ const displayHospitalType = computed(() => {
   const d = currentDetail.value
   if (!d) return ''
   return d.hospitalTypeLabel || ''
+})
+
+/** 报名人（详情接口不含时由列表行 _applicantName 补全） */
+const displayApplicantName = computed(() => {
+  const d = currentDetail.value
+  if (!d) return '-'
+  return d.applicantName || d.registration?.applicantName || d._applicantName || '-'
+})
+
+/** 团队成员中的圈长（旧数据可能没有 projectLeader* 字段） */
+const leaderMember = computed(() => {
+  const members = currentDetail.value?.members || []
+  return members.find(m => m.role === 'LEADER') || null
+})
+
+/**
+ * 项目负责人姓名：新字段优先；旧数据回退到报名人姓名（fa42bcb 之前即如此展示）
+ */
+const displayProjectLeaderName = computed(() => {
+  const reg = detailRegistration.value
+  if (reg?.projectLeaderName) return reg.projectLeaderName
+  const applicant = displayApplicantName.value
+  if (applicant && applicant !== '-') return applicant
+  if (leaderMember.value?.name) return leaderMember.value.name
+  return '-'
+})
+
+const displayProjectLeaderPhone = computed(() => {
+  const phone = detailRegistration.value?.projectLeaderPhone
+  return phone || '-'
+})
+
+const displayProjectLeaderTitle = computed(() => {
+  const reg = detailRegistration.value
+  if (reg?.projectLeaderTitle) return reg.projectLeaderTitle
+  if (leaderMember.value?.title) return leaderMember.value.title
+  return '-'
 })
 const selectedRows = ref([])
 const exportingSummaries = ref(false)
