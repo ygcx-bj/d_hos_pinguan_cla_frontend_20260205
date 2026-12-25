@@ -33,14 +33,9 @@
           />
           <el-text type="primary" size="small">{{ computeProgressMsg || computeStatusText }}</el-text>
         </div>
-        <template v-else>
-          <el-text v-if="snapshotTime" type="info" size="small" style="margin-left: 12px">
-            最近快照：{{ snapshotTime }}
-          </el-text>
-          <el-text v-else type="warning" size="small" style="margin-left: 12px">
-            暂无快照，请先「计算排名」
-          </el-text>
-        </template>
+        <el-text v-else-if="!snapshotTime" type="warning" size="small" style="margin-left: 12px">
+          暂无快照，请先「计算排名」
+        </el-text>
       </div>
     </el-card>
 

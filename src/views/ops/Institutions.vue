@@ -111,9 +111,7 @@
             <el-option label="三级乙等" value="三级乙等" />
             <el-option label="二级甲等" value="二级甲等" />
             <el-option label="二级乙等" value="二级乙等" />
-            <el-option label="一级甲等" value="一级甲等" />
-            <el-option label="一级乙等" value="一级乙等" />
-            <el-option label="未定级" value="未定级" />
+            <el-option label="未分级" value="未分级" />
           </el-select>
         </el-form-item>
       </el-form>

@@ -24,7 +24,6 @@
             <el-option label="草稿" value="DRAFT" />
             <el-option label="已提交" value="SUBMITTED" />
             <el-option label="已退回" value="RETURNED" />
-            <el-option label="已批准" value="APPROVED" />
           </el-select>
         </el-form-item>
         
@@ -308,7 +307,7 @@
             <el-descriptions-item label="平均工龄（年）">{{ currentDetail.activityInfo.avgWorkYears ?? '-' }}</el-descriptions-item>
             <el-descriptions-item label="平均年龄">{{ currentDetail.activityInfo.avgAge ?? '-' }}</el-descriptions-item>
             <el-descriptions-item label="跨部门">{{ currentDetail.activityInfo.crossDepartment ? '是' : '否' }}</el-descriptions-item>
-            <el-descriptions-item label="数字化/AI相关">{{ currentDetail.activityInfo.relatedToDigitalAi ? '是' : '否' }}</el-descriptions-item>
+            <el-descriptions-item label="人工智能应用相关">{{ currentDetail.activityInfo.relatedToDigitalAi ? '是' : '否' }}</el-descriptions-item>
           </el-descriptions>
         </template>
 

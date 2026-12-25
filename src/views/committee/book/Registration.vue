@@ -375,7 +375,7 @@
               {{ currentDetail.activityInfo.crossDepartment ? '是' : '否' }}
             </el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="是否与数字化/AI相关">
+          <el-descriptions-item label="是否与人工智能应用相关">
             <el-tag :type="currentDetail.activityInfo.relatedToDigitalAi ? 'success' : 'info'">
               {{ currentDetail.activityInfo.relatedToDigitalAi ? '是' : '否' }}
             </el-tag>

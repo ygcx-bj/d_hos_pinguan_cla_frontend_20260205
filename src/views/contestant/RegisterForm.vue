@@ -15,7 +15,7 @@
         <el-step title="基本信息" />
         <el-step title="成员信息" />
         <el-step title="活动说明" />
-        <el-step title="项目总结" />
+        <el-step title="项目摘要" />
         <el-step title="材料上传" />
       </el-steps>
       
@@ -87,6 +87,8 @@
             
             <el-form-item label="竞赛组别" prop="groupType">
               <el-radio-group v-model="form.basic.groupType">
+                <el-radio value="ADVANCED">进阶组</el-radio>
+                <el-radio value="COMPREHENSIVE">综合组</el-radio>
                 <el-tooltip
                   :disabled="!isThirdLevel"
                   content="基层组仅限二级及以下医疗机构报名，三级机构不可选"
@@ -94,8 +96,6 @@
                 >
                   <el-radio value="BASIC" :disabled="isThirdLevel">基层组</el-radio>
                 </el-tooltip>
-                <el-radio value="COMPREHENSIVE">综合组</el-radio>
-                <el-radio value="ADVANCED">进阶组</el-radio>
               </el-radio-group>
             </el-form-item>
 
@@ -119,7 +119,6 @@
             <el-form-item label="负责人职称" prop="projectLeaderTitle">
               <el-input
                 v-model="form.basic.projectLeaderTitle"
-                placeholder="请输入职称（如：护士长、主任医师）"
                 style="width: 240px"
                 :disabled="isDisabled"
               />
@@ -276,7 +275,7 @@
               </el-radio-group>
             </el-form-item>
             
-            <el-form-item label="是否与数字化/人工智能应用相关" prop="relatedToDigitalAi">
+            <el-form-item label="是否与人工智能应用相关" prop="relatedToDigitalAi" label-width="180px">
               <el-radio-group v-model="form.activity.relatedToDigitalAi">
                 <el-radio :value="true">是</el-radio>
                 <el-radio :value="false">否</el-radio>
@@ -285,7 +284,7 @@
           </el-form>
         </div>
         
-        <!-- 步骤4: 项目总结 -->
+        <!-- 步骤4: 项目摘要 -->
         <div v-show="currentStep === 3">
           <el-form
             ref="summaryFormRef"
@@ -346,23 +345,11 @@
               />
             </el-form-item>
             
-            <el-form-item label="操作说明">
-              <el-input
-                v-model="form.summary.operation"
-                type="textarea"
-                :rows="3"
-                placeholder="请输入操作说明（可选）"
-              />
-            </el-form-item>
-            
-            <el-form-item label="成果展示">
-              <el-input
-                v-model="form.summary.presentation"
-                type="textarea"
-                :rows="3"
-                placeholder="请输入成果展示说明（可选）"
-              />
-            </el-form-item>
+            <el-alert type="info" :closable="false" show-icon>
+              <template #default>
+                说明：项目摘要不超过1000字（含空白、英文及标点符号）。摘要请尽量以条列式书写，请勿使用表格及图文件（详细内容请于成果报告中呈现）。如果必须使用缩写或特殊符号，请在第一次出现该缩写或符号后加上批注。
+              </template>
+            </el-alert>
           </el-form>
         </div>
         
@@ -686,7 +673,7 @@ const activityRules = {
   methodCode: [{ required: true, message: '请选择运用手法', trigger: 'change' }],
   experienceImproveCode: [{ required: true, message: '请选择改善就医感受', trigger: 'change' }],
   qualityTopicCode: [{ required: true, message: '请选择医疗质量安全主题', trigger: 'change' }],
-  relatedToDigitalAi: [{ required: true, message: '请选择是否与数字化/AI相关', trigger: 'change' }]
+  relatedToDigitalAi: [{ required: true, message: '请选择是否与人工智能应用相关', trigger: 'change' }]
 }
 
 const summaryRules = {
@@ -1331,7 +1318,7 @@ const saveSummary = async () => {
       statusText: error.response?.statusText,
       data: error.response?.data
     })
-    ElMessage.error('保存项目总结失败')
+    ElMessage.error('保存项目摘要失败')
     return false
   }
 }

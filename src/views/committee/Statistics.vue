@@ -9,7 +9,7 @@
       
       <!-- 总览卡片 -->
       <el-row :gutter="20" style="margin-bottom: 20px">
-        <el-col :span="6">
+        <el-col :span="12">
           <el-card shadow="hover">
             <el-statistic 
               title="报名项目总数" 
@@ -18,31 +18,11 @@
             />
           </el-card>
         </el-col>
-        <el-col :span="6">
+        <el-col :span="12">
           <el-card shadow="hover">
             <el-statistic 
               title="报名机构总数" 
               :value="stats.institutionCount" 
-              style="text-align: center"
-            />
-          </el-card>
-        </el-col>
-        <el-col :span="6">
-          <el-card shadow="hover">
-            <el-statistic 
-              title="品管工具种类" 
-              :value="stats.toolTypeCount" 
-              suffix="种"
-              style="text-align: center"
-            />
-          </el-card>
-        </el-col>
-        <el-col :span="6">
-          <el-card shadow="hover">
-            <el-statistic 
-              title="评委总数" 
-              :value="stats.reviewerCount" 
-              suffix="人"
               style="text-align: center"
             />
           </el-card>
@@ -71,11 +51,6 @@
               <el-table-column prop="projectPercentage" label="项目占比" width="120" align="center">
                 <template #default="{ row }">
                   <el-tag type="success">{{ row.projectPercentage.toFixed(1) }}%</el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column prop="avgProjectsPerInstitution" label="平均项目/机构" width="150" align="center">
-                <template #default="{ row }">
-                  {{ row.avgProjectsPerInstitution.toFixed(2) }}
                 </template>
               </el-table-column>
             </el-table>
