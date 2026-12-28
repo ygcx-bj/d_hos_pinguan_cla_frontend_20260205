@@ -71,7 +71,7 @@
         </el-table-column>
         <el-table-column prop="submittedAt" label="提交时间" width="160">
           <template #default="{ row }">
-            {{ formatDate(row.submittedAt) }}
+            {{ formatDay(row.submittedAt) }}
           </template>
         </el-table-column>
         <el-table-column label="操作" width="320" fixed="right">
@@ -622,6 +622,8 @@ const getStatusText = (status) => {
 }
 
 const formatDate = (date) => date ? dayjs(date).format('YYYY-MM-DD HH:mm') : '-'
+
+const formatDay = (date) => date ? dayjs(date).format('YYYY-MM-DD') : '-'
 
 const goToCreate = () => {
   const query = {}

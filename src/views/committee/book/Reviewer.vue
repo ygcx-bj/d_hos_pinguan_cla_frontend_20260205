@@ -442,6 +442,7 @@ const loadRegistrationGroupCodes = async () => {
     const res = await filterRegistrations({
       competitionId: competitionId.value,
       groupType: registrationFilter.value.groupType || undefined,
+      effectiveOnly: true,
       page: 1,
       size: 10000
     })
@@ -467,6 +468,7 @@ const loadRegistrations = async () => {
   try {
     const res = await filterRegistrations({
       ...registrationFilter.value,
+      effectiveOnly: true,
       ...regGetPaginationParams()
     })
     if (res.success) {

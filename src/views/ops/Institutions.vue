@@ -43,7 +43,6 @@
       <FillTableArea v-slot="{ height }">
       <el-table v-loading="loading" :data="institutions" border :height="height" style="width: 100%">
         <el-table-column prop="name" label="机构名称" />
-        <el-table-column prop="code" label="机构编号" />
         <el-table-column prop="level" label="机构等级" width="120">
           <template #default="{ row }">
             <el-tag v-if="row.level" type="success" size="small">
@@ -101,21 +100,17 @@
           <el-input v-model="form.name" placeholder="请输入机构名称" />
         </el-form-item>
         
-        <el-form-item label="机构编号" prop="code">
-          <el-input v-model="form.code" placeholder="请输入机构编号" />
-        </el-form-item>
-        
         <el-form-item label="统一社会信用代码" prop="uscc">
           <el-input v-model="form.uscc" placeholder="请输入统一社会信用代码" />
         </el-form-item>
         
         <el-form-item label="机构等级" prop="level">
           <el-select v-model="form.level" placeholder="请选择机构等级" clearable>
-            <el-option label="三级甲等" value="三级甲等" />
-            <el-option label="三级乙等" value="三级乙等" />
-            <el-option label="二级甲等" value="二级甲等" />
-            <el-option label="二级乙等" value="二级乙等" />
-            <el-option label="未分级" value="未分级" />
+            <!-- 机构目录使用的等级，与注册页的等级筛选一致 -->
+            <el-option label="三级" value="三级" />
+            <el-option label="二级" value="二级" />
+            <el-option label="一级" value="一级" />
+            <el-option label="未定级" value="未定级" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -136,10 +131,10 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import FillTableArea from '@/components/FillTableArea.vue'
 import {
-  getInstitutions,
-  createInstitution as createInstitutionApi,
-  updateInstitution,
-  deleteInstitution as deleteInstitutionApi
+  getAdminInstitutions,
+  createAdminInstitution,
+  updateAdminInstitution,
+  deleteAdminInstitution
 } from '@/api/institution'
 import { usePagination } from '@/composables/usePagination'
 import dayjs from 'dayjs'
@@ -169,21 +164,19 @@ const editingId = ref(null)
 
 const form = reactive({
   name: '',
-  code: '',
   uscc: '',
   level: ''
 })
 
 const rules = {
   name: [{ required: true, message: '请输入机构名称', trigger: 'blur' }],
-  code: [{ required: true, message: '请输入机构编号', trigger: 'blur' }],
   uscc: [{ required: true, message: '请输入统一社会信用代码', trigger: 'blur' }]
 }
 
 const loadData = async () => {
   loading.value = true
   try {
-    const res = await getInstitutions({
+    const res = await getAdminInstitutions({
       keyword: searchKeyword.value?.trim() || undefined,
       page: currentPage.value - 1,
       size: pageSize.value
@@ -231,7 +224,9 @@ const createInstitution = () => {
 const editInstitution = (row) => {
   dialogTitle.value = '编辑机构'
   editingId.value = row.id
-  Object.assign(form, row)
+  form.name = row.name || ''
+  form.uscc = row.uscc || ''
+  form.level = row.level || ''
   dialogVisible.value = true
 }
 
@@ -241,10 +236,10 @@ const submitForm = async () => {
     submitting.value = true
     
     if (editingId.value) {
-      await updateInstitution(editingId.value, form)
+      await updateAdminInstitution(editingId.value, form)
       ElMessage.success('更新成功')
     } else {
-      await createInstitutionApi(form)
+      await createAdminInstitution(form)
       ElMessage.success('创建成功')
     }
     
@@ -264,7 +259,7 @@ const deleteInstitution = (row) => {
     type: 'warning'
   }).then(async () => {
     try {
-      await deleteInstitutionApi(row.id)
+      await deleteAdminInstitution(row.id)
       ElMessage.success('删除成功')
       loadData()
     } catch (error) {

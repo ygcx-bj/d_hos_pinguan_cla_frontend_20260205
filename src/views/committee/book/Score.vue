@@ -17,6 +17,7 @@
               <el-option label="已驳回" value="RETURNED" />
               <el-option label="已回避" value="RECUSED" />
             </el-select>
+            <el-input v-model="filters.registrationId" clearable placeholder="项目编号" size="small" style="width: 110px" @clear="loadData" @keyup.enter="loadData" />
             <el-input v-model="filters.keyword" clearable placeholder="项目名 / 机构名" size="small" style="width: 160px" @clear="loadData" @keyup.enter="loadData" />
             <el-input v-model="filters.reviewerName" clearable placeholder="评委姓名" size="small" style="width: 120px" @clear="loadData" @keyup.enter="loadData" />
             <el-button type="primary" size="small" @click="loadData">查询</el-button>
@@ -148,6 +149,7 @@ watch(scores, (list) => {
 const filters = reactive({
   groupType: '',
   reviewerStatus: '',
+  registrationId: '',
   keyword: '',
   reviewerName: ''
 })
@@ -177,7 +179,9 @@ const loadData = async () => {
 
     const res = await getBookScores(params)
     if (res.success) {
+      const idKeyword = filters.registrationId.trim()
       scores.value = flattenScoreListRows(res.data || [], 'BOOK')
+        .filter(row => !idKeyword || String(row.registrationId ?? '').includes(idKeyword))
       currentPage.value = 1
     } else {
       ElMessage.error(res.message || '加载失败')
@@ -193,6 +197,7 @@ const loadData = async () => {
 const resetFilters = () => {
   filters.groupType = ''
   filters.reviewerStatus = ''
+  filters.registrationId = ''
   filters.keyword = ''
   filters.reviewerName = ''
   loadData()

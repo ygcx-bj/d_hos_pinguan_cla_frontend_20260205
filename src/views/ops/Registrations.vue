@@ -229,7 +229,7 @@
         <el-table-column prop="applicantName" label="报名人" width="100" />
         <el-table-column prop="submittedAt" label="提交时间" width="170">
           <template #default="{ row }">
-            {{ formatDate(row.submittedAt) }}
+            {{ formatDay(row.submittedAt) }}
           </template>
         </el-table-column>
         <el-table-column label="材料" width="160">
@@ -341,7 +341,7 @@
             {{ displayApplicantName }}
           </el-descriptions-item>
           <el-descriptions-item label="提交时间">
-            {{ formatDate(currentDetail.registration?.submittedAt || currentDetail.submittedAt) }}
+            {{ formatDay(currentDetail.registration?.submittedAt || currentDetail.submittedAt) }}
           </el-descriptions-item>
         </el-descriptions>
         
@@ -1076,7 +1076,7 @@ const getQualityTopicDisplay = (activityInfo) => {
 
 const getMemberRoleLabel = (role) => {
   const map = {
-    LEADER: '圈长',
+    LEADER: '项目负责人（圈长）',
     PARTICIPANT: '参与人员',
     MENTOR: '辅导员'
   }
@@ -1105,6 +1105,8 @@ const formatFileSize = (bytes) => {
   if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB'
   return (bytes / 1024 / 1024).toFixed(2) + ' MB'
 }
+
+const formatDay = (date) => date ? dayjs(date).format('YYYY-MM-DD') : '-'
 
 const formatDate = (date) => {
   if (!date) return '-'

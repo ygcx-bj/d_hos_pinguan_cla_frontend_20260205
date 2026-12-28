@@ -14,6 +14,40 @@ export function getInstitutions(params) {
 }
 
 /**
+ * 机构管理（组委会 / 运维）：查询和维护机构目录，返回完整统一社会信用代码
+ */
+export function getAdminInstitutions(params) {
+  return request({
+    url: '/admin/institutions',
+    method: 'get',
+    params
+  })
+}
+
+export function createAdminInstitution(data) {
+  return request({
+    url: '/admin/institutions',
+    method: 'post',
+    data
+  })
+}
+
+export function updateAdminInstitution(id, data) {
+  return request({
+    url: `/admin/institutions/${id}`,
+    method: 'put',
+    data
+  })
+}
+
+export function deleteAdminInstitution(id) {
+  return request({
+    url: `/admin/institutions/${id}`,
+    method: 'delete'
+  })
+}
+
+/**
  * 获取机构详情
  */
 export function getInstitution(id) {

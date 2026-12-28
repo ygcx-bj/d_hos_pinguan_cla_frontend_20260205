@@ -304,8 +304,8 @@
             </el-tag>
             <span v-else>-</span>
           </el-descriptions-item>
-          <el-descriptions-item label="机构编号">
-            {{ currentDetail.institution.code || '-' }}
+          <el-descriptions-item label="统一社会信用代码">
+            {{ currentDetail.institution.uscc || '-' }}
           </el-descriptions-item>
           <el-descriptions-item label="所在地区">
             {{ currentDetail.institution.region || '-' }}
@@ -422,7 +422,7 @@
           </div>
         </el-card>
 
-        <el-divider content-position="left">圈长</el-divider>
+        <el-divider content-position="left">项目负责人（圈长）</el-divider>
         <el-table
           v-if="currentDetail?.members?.some(m => m.role === 'LEADER')"
           :data="currentDetail.members.filter(m => m.role === 'LEADER')"
@@ -433,7 +433,7 @@
           <el-table-column prop="title" label="职称" width="120" />
           <el-table-column prop="department" label="科室" />
         </el-table>
-        <el-empty v-else description="暂无圈长" :image-size="80" />
+        <el-empty v-else description="暂无项目负责人（圈长）" :image-size="80" />
 
         <el-divider content-position="left">辅导员</el-divider>
         <el-table
@@ -603,7 +603,7 @@ const getGroupTypeTagType = (type) => {
 }
 
 const formatDate = (date) => {
-  return date ? dayjs(date).format('YYYY-MM-DD HH:mm:ss') : '-'
+  return date ? dayjs(date).format('YYYY-MM-DD') : '-'
 }
 
 const getMethodLabel = (code) => {
@@ -740,6 +740,7 @@ const loadRegistrations = async () => {
   try {
     const res = await filterRegistrations({
       ...filters,
+      effectiveOnly: true, // 退回未重提的项目不参与分组
       ...getPaginationParams()
     })
     

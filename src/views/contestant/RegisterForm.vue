@@ -145,7 +145,8 @@
             <el-form-item label="负责人电话" prop="projectLeaderPhone">
               <el-input
                 v-model="form.basic.projectLeaderPhone"
-                placeholder="请输入联系电话"
+                placeholder="请输入11位手机号码"
+                maxlength="11"
                 style="width: 240px"
                 :disabled="isDisabled"
               />
@@ -168,27 +169,20 @@
             label-width="120px"
             :disabled="isDisabled"
           >
-            <el-divider content-position="left">圈长</el-divider>
-            <el-button v-if="!isDisabled" type="primary" size="small" @click="addLeader" style="margin-bottom: 10px;">
-              添加圈长
-            </el-button>
+            <el-divider content-position="left">项目负责人（圈长）</el-divider>
 
             <div v-for="(leader, index) in form.members.leaders" :key="'leader-' + index" class="member-item">
               <el-card shadow="hover" style="margin-bottom: 10px;">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                  <div style="flex: 1;">
-                    <el-form-item :label="`姓名`" :prop="`leaders.${index}.name`" :rules="[{ required: true, message: '请输入姓名' }]">
-                      <el-input v-model="leader.name" placeholder="请输入姓名" style="width: 200px;" />
-                    </el-form-item>
-                    <el-form-item :label="`职称`" :prop="`leaders.${index}.title`" :rules="[{ required: true, message: '请输入职称' }]">
-                      <el-input v-model="leader.title" placeholder="请输入职称" style="width: 200px;" />
-                    </el-form-item>
-                    <el-form-item :label="`科室`" :prop="`leaders.${index}.department`">
-                      <el-input v-model="leader.department" placeholder="请输入科室" style="width: 200px;" />
-                    </el-form-item>
-                  </div>
-                  <el-button v-if="!isDisabled" type="danger" size="small" @click="removeLeader(index)">删除</el-button>
-                </div>
+                <el-form-item label="姓名" :prop="`leaders.${index}.name`" :rules="[{ required: true, message: '请在基本信息中填写项目负责人姓名' }]">
+                  <el-input v-model="leader.name" disabled style="width: 200px;" />
+                  <span v-if="!isDisabled" style="margin-left: 10px; color: #909399; font-size: 12px;">自动带入基本信息，如需修改请返回第一步</span>
+                </el-form-item>
+                <el-form-item label="职称" :prop="`leaders.${index}.title`" :rules="[{ required: true, message: '请在基本信息中填写项目负责人职称' }]">
+                  <el-input v-model="leader.title" disabled style="width: 200px;" />
+                </el-form-item>
+                <el-form-item label="科室" :prop="`leaders.${index}.department`">
+                  <el-input v-model="leader.department" placeholder="请输入科室" style="width: 200px;" />
+                </el-form-item>
               </el-card>
             </div>
 
@@ -213,12 +207,11 @@
               </el-card>
             </div>
 
-            <el-divider content-position="left">参与人员（最多 {{ MAX_PARTICIPANTS }} 人）</el-divider>
+            <el-divider content-position="left">参与人员</el-divider>
             <el-button
               v-if="!isDisabled"
               type="primary"
               size="small"
-              :disabled="form.members.participants.length >= MAX_PARTICIPANTS"
               @click="addParticipant"
               style="margin-bottom: 10px;"
             >
@@ -230,7 +223,7 @@
                 <div style="display: flex; justify-content: space-between; align-items: flex-start;">
                   <div style="flex: 1;">
                     <el-form-item :label="`排序`" :prop="`participants.${index}.sortOrder`" :rules="[{ required: true, message: '请输入排序' }]">
-                      <el-input-number v-model="member.sortOrder" :min="1" :max="99" :controls="false" placeholder="排序" style="width: 120px;" />
+                      <el-input-number v-model="member.sortOrder" :min="1" :controls="false" placeholder="排序" style="width: 120px;" />
                     </el-form-item>
                     <el-form-item :label="`姓名`" :prop="`participants.${index}.name`" :rules="[{ required: true, message: '请输入姓名' }]">
                       <el-input v-model="member.name" placeholder="请输入姓名" style="width: 200px;" />
@@ -361,11 +354,8 @@
             label-width="200px"
             :disabled="isDisabled"
           >
-            <el-form-item label="主题" prop="theme">
-              <el-input
-                v-model="form.summary.theme"
-                placeholder="请输入项目主题"
-              />
+            <el-form-item label="项目名称">
+              <el-input :model-value="summaryProjectName" disabled />
             </el-form-item>
             
             <el-form-item label="计划" prop="plan">
@@ -643,7 +633,6 @@ const registrationId = ref(route.params.id !== 'new' ? route.params.id : null)
 const trackedServerMaterialIds = ref(new Set())
 const currentStep = ref(0)
 const stepTitles = ['基本信息', '成员信息', '活动说明', '项目摘要', '材料上传']
-const MAX_PARTICIPANTS = 10
 
 const goToStep = (index) => {
   if (index === currentStep.value) return
@@ -773,6 +762,11 @@ const selectableInstitutionLevels = computed(() =>
   )
 )
 
+// 摘要的项目名称取自基本信息；已提交的历史记录显示当时保存的内容
+const summaryProjectName = computed(() =>
+  isDisabled.value ? (form.summary.theme || form.basic.projectName) : form.basic.projectName
+)
+
 // 根据用户自选的机构等级判断是否为三级（基层组限制）
 const selectedInstitutionLevelLabel = computed(() => {
   const code = form.basic.institutionLevelCode
@@ -828,7 +822,10 @@ const basicRules = {
   ],
   hospitalTypeCode: [{ required: true, message: '请选择医院类型', trigger: 'change' }],
   projectLeaderName: [{ required: true, message: '请输入项目负责人姓名', trigger: 'blur' }],
-  projectLeaderPhone: [{ required: true, message: '请输入项目负责人电话', trigger: 'blur' }],
+  projectLeaderPhone: [
+    { required: true, message: '请输入项目负责人电话', trigger: 'blur' },
+    { pattern: /^[0-9]{11}$/, message: '手机号码须为11位数字', trigger: 'blur' }
+  ],
   projectLeaderTitle: [{ required: true, message: '请输入项目负责人职称', trigger: 'blur' }]
 }
 
@@ -837,13 +834,13 @@ const activityRules = {
   keywords: [{ required: true, message: '请输入关键词', trigger: 'blur' }],
   subjectTypeCode: [{ required: true, message: '请选择主题类型', trigger: 'change' }],
   methodCode: [{ required: true, message: '请选择运用手法', trigger: 'change' }],
+  methodOther: [{ required: true, message: '请说明其他运用手法', trigger: 'blur' }],
   experienceImproveCode: [{ required: true, message: '请选择改善就医感受', trigger: 'change' }],
   qualityTopicCode: [{ required: true, message: '请选择医疗质量安全主题', trigger: 'change' }],
   relatedToDigitalAi: [{ required: true, message: '请选择是否与人工智能应用相关', trigger: 'change' }]
 }
 
 const summaryRules = {
-  theme: [{ required: true, message: '请输入项目主题', trigger: 'blur' }],
   plan: [{ required: true, message: '请输入计划内容', trigger: 'blur' }],
   problem: [{ required: true, message: '请输入问题分析', trigger: 'blur' }],
   action: [{ required: true, message: '请输入对策行动过程', trigger: 'blur' }],
@@ -1087,6 +1084,7 @@ const loadRegistrationDetail = async () => {
       // 成员信息
       if (data.members && data.members.length > 0) {
         form.members.leaders = data.members.filter(m => m.role === 'LEADER')
+        syncLeaderFromBasic()
         form.members.mentors = data.members.filter(m => m.role === 'MENTOR')
         form.members.participants = data.members
           .filter(m => m.role === 'PARTICIPANT')
@@ -1117,24 +1115,24 @@ const nextParticipantSortOrder = () => {
   return orders.length ? Math.max(...orders) + 1 : 1
 }
 
-const addLeader = () => {
-  form.members.leaders.push({
-    name: '',
-    title: '',
-    department: '',
+/** 项目负责人（圈长）固定 1 人，姓名和职称取自基本信息，科室可补填；已提交的记录按原样显示 */
+const syncLeaderFromBasic = () => {
+  if (isDisabled.value) return
+  form.members.leaders = [{
+    name: form.basic.projectLeaderName,
+    title: form.basic.projectLeaderTitle,
+    department: form.members.leaders[0]?.department || '',
     role: 'LEADER'
-  })
+  }]
 }
 
-const removeLeader = (index) => {
-  form.members.leaders.splice(index, 1)
-}
+watch(
+  () => [form.basic.projectLeaderName, form.basic.projectLeaderTitle],
+  syncLeaderFromBasic,
+  { immediate: true }
+)
 
 const addParticipant = () => {
-  if (form.members.participants.length >= MAX_PARTICIPANTS) {
-    ElMessage.warning(`参与人员最多 ${MAX_PARTICIPANTS} 人`)
-    return
-  }
   form.members.participants.push({
     name: '',
     title: '',
@@ -1465,7 +1463,7 @@ const buildBasicUpdatePayload = () => ({
   projectLeaderTitle: form.basic.projectLeaderTitle
 })
 
-const saveBasicInfo = async () => {
+const saveBasicInfo = async ({ silent = false } = {}) => {
   try {
     if (!registrationId.value) {
       // 创建报名（创建接口仅保存赛事/项目名/组别，其余基本信息需再更新）
@@ -1493,7 +1491,7 @@ const saveBasicInfo = async () => {
       // 更新基本信息
       const res = await updateRegistration(registrationId.value, buildBasicUpdatePayload())
       if (res.success) {
-        ElMessage.success('保存成功')
+        if (!silent) ElMessage.success('保存成功')
         return true
       }
       ElMessage.error(res.message || '保存失败')
@@ -1506,7 +1504,7 @@ const saveBasicInfo = async () => {
   }
 }
 
-const saveMembers = async () => {
+const saveMembers = async ({ silent = false } = {}) => {
   if (!registrationId.value) {
     ElMessage.warning('请先保存基本信息')
     return false
@@ -1531,14 +1529,10 @@ const saveMembers = async () => {
       ElMessage.warning(`请填写参与人员「${missingSort.name}」的排序后再继续`)
       return false
     }
-    if (form.members.participants.length > MAX_PARTICIPANTS) {
-      ElMessage.warning(`参与人员最多 ${MAX_PARTICIPANTS} 人`)
-      return false
-    }
 
     const res = await updateRegistrationMembers(registrationId.value, { members })
     if (res.success) {
-      ElMessage.success('保存成功')
+      if (!silent) ElMessage.success('保存成功')
       return true
     }
     ElMessage.error(res.message || '保存失败')
@@ -1583,7 +1577,10 @@ const saveSummary = async () => {
   })
   
   try {
-    const res = await updateRegistrationSummary(registrationId.value, form.summary)
+    const res = await updateRegistrationSummary(registrationId.value, {
+      ...form.summary,
+      theme: form.basic.projectName
+    })
     if (res.success) {
       ElMessage.success('保存成功')
       return true
@@ -1697,11 +1694,6 @@ const submitForm = async () => {
       currentStep.value = 1
       return
     }
-    if (form.members.participants.length > MAX_PARTICIPANTS) {
-      ElMessage.warning(`参与人员最多 ${MAX_PARTICIPANTS} 人`)
-      currentStep.value = 1
-      return
-    }
 
     // 提交前检查机构项目数量上限
     const countRes = await getRegistrationCountByInstitution(form.basic.competitionId)
@@ -1755,6 +1747,9 @@ const submitForm = async () => {
     )
     
     submitting.value = true
+
+    // 直接点击步骤条切换时不会自动保存，提交前补存，避免页面内容与提交内容不一致
+    if (!(await saveBasicInfo({ silent: true })) || !(await saveMembers({ silent: true }))) return
     
     // 同步删除 + 上传材料（与「保存草稿」第 4 步一致）
     try {

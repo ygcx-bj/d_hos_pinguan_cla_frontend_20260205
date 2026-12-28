@@ -375,7 +375,6 @@ import { getReviewScore, getInterviewScore, saveBookReviewDraft, saveInterviewDr
 import { recuseReviewTask } from '@/api/review'
 import { getRecuseReasons } from '@/api/dictionary'
 import { getRegistrationDetail } from '@/api/registration'
-import { downloadMaterial } from '@/api/material'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
 import dayjs from 'dayjs'
 
@@ -828,24 +827,6 @@ const openScoringStandard = (type) => {
     previewFileUrl.value = file.url
     previewFileName.value = file.name
     filePreviewVisible.value = true
-  }
-}
-
-const downloadFile = async (material) => {
-  try {
-    const blob = await downloadMaterial(material.id)
-    const url = window.URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = material.fileName || '材料文件'
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    window.URL.revokeObjectURL(url)
-    ElMessage.success('下载成功')
-  } catch (error) {
-    console.error('下载文件失败:', error)
-    ElMessage.error('下载失败')
   }
 }
 

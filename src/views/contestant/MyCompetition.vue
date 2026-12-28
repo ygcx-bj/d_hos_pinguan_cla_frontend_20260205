@@ -55,7 +55,7 @@
                 {{ registration.groupCode || '未分组' }}
               </el-descriptions-item>
               <el-descriptions-item label="报名时间">
-                {{ formatDate(registration.submittedAt) }}
+                {{ formatDay(registration.submittedAt) }}
               </el-descriptions-item>
             </el-descriptions>
             
@@ -149,7 +149,7 @@
               </div>
             </el-card>
             
-            <el-divider content-position="left">圈长</el-divider>
+            <el-divider content-position="left">项目负责人（圈长）</el-divider>
             <el-table :data="leaders" border>
               <el-table-column prop="name" label="姓名" />
               <el-table-column prop="title" label="职称" />
@@ -461,7 +461,7 @@ const getQualityTopicDisplay = (activityInfo) => {
 // 成员角色标签
 const getMemberRoleLabel = (role) => {
   const labels = {
-    'LEADER': '圈长',
+    'LEADER': '项目负责人（圈长）',
     'PARTICIPANT': '圈员',
     'MENTOR': '辅导员'
   }
@@ -527,6 +527,8 @@ const formatDate = (date) => {
   if (!date) return '-'
   return dayjs(date).format('YYYY-MM-DD HH:mm:ss')
 }
+
+const formatDay = (date) => date ? dayjs(date).format('YYYY-MM-DD') : '-'
 
 const formatDateRange = (start, end) => {
   if (!start || !end) return ''
