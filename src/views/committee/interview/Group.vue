@@ -217,8 +217,8 @@
             </el-tag>
             <span v-else>-</span>
           </el-descriptions-item>
-          <el-descriptions-item label="统一社会信用代码">
-            {{ currentDetail.institution.uscc || '-' }}
+          <el-descriptions-item label="机构编号">
+            {{ currentDetail.institution.code || '-' }}
           </el-descriptions-item>
           <el-descriptions-item label="所在地区">
             {{ currentDetail.institution.region || '-' }}

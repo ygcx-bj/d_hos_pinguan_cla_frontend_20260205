@@ -438,7 +438,6 @@ const loadRegistrations = async () => {
   try {
     const res = await filterRegistrations({
       ...registrationFilter.value,
-      effectiveOnly: true,
       ...regGetPaginationParams()
     })
     if (res.success) {
