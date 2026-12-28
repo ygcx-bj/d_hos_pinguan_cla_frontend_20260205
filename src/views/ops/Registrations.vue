@@ -1,12 +1,13 @@
 <template>
-  <div class="ops-registrations-page">
-    <el-card>
+  <div class="page-fill ops-registrations-page">
+    <el-card class="page-fill-card">
       <template #header>
         <div class="card-header">
           <span>报名列表管理</span>
         </div>
       </template>
       
+      <div class="page-fill-toolbar">
       <el-form :inline="true" :model="filters" class="filter-form">
         <el-form-item label="赛事">
           <el-select v-model="filters.competitionId" placeholder="全部" clearable style="width: 200px" @change="loadRegistrations">
@@ -75,6 +76,23 @@
           </el-button>
           <el-button @click="resetFilters">
             重置
+          </el-button>
+          <el-button
+            type="success"
+            :loading="exportingSummaries"
+            :disabled="!filters.competitionId"
+            @click="handleExportSummaries"
+          >
+            批量下载项目摘要
+          </el-button>
+          <el-button
+            type="primary"
+            plain
+            :loading="exportingActivity"
+            :disabled="!filters.competitionId"
+            @click="handleExportActivityDetails"
+          >
+            批量导出报名详情
           </el-button>
         </el-form-item>
       </el-form>
@@ -164,13 +182,19 @@
       >
         当前赛事暂无报名数据，请检查：1) 是否有参赛者报名 2) 筛选条件是否正确
       </el-alert>
-      
+
+      </div>
+
+      <FillTableArea v-slot="{ height }">
       <el-table
         v-loading="loading"
         :data="registrations"
         border
-        style="margin-top: 20px"
+        :height="height"
+        style="width: 100%"
+        @selection-change="handleSelectionChange"
       >
+        <el-table-column type="selection" width="48" align="center" fixed="left" />
         <el-table-column prop="id" label="项目编号" width="100" align="center" />
         <el-table-column prop="projectName" label="项目名称" min-width="200" />
         <el-table-column prop="institutionName" label="医疗机构" min-width="160" />
@@ -178,6 +202,14 @@
           <template #default="{ row }">
             <el-tag v-if="row.institutionLevel" type="success" size="small">
               {{ row.institutionLevel }}
+            </el-tag>
+            <span v-else>-</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="hospitalType" label="医院类型" width="140">
+          <template #default="{ row }">
+            <el-tag v-if="row.hospitalType" type="info" size="small">
+              {{ row.hospitalType }}
             </el-tag>
             <span v-else>-</span>
           </template>
@@ -243,19 +275,19 @@
           </template>
         </el-table-column>
       </el-table>
-      
-      <!-- 分页 -->
+      </FillTableArea>
+
+      <div v-if="total > 0" class="page-fill-footer">
       <el-pagination
-        v-if="total > 0"
         v-model:current-page="currentPage"
         v-model:page-size="pageSize"
         :total="total"
         :page-sizes="[10, 20, 50, 100]"
         layout="total, sizes, prev, pager, next, jumper"
-        style="margin-top: 20px; justify-content: center"
         @size-change="currentPage = 1; loadRegistrations()"
         @current-change="loadRegistrations"
       />
+      </div>
     </el-card>
     
     <!-- 详情弹窗 -->
@@ -277,8 +309,14 @@
             {{ currentDetail.institution?.name || '-' }}
           </el-descriptions-item>
           <el-descriptions-item label="机构等级">
-            <el-tag v-if="currentDetail.institution?.level" type="success" size="small">
-              {{ currentDetail.institution.level }}
+            <el-tag v-if="displayInstitutionLevel" type="success" size="small">
+              {{ displayInstitutionLevel }}
+            </el-tag>
+            <span v-else>-</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="医院类型">
+            <el-tag v-if="displayHospitalType" type="info" size="small">
+              {{ displayHospitalType }}
             </el-tag>
             <span v-else>-</span>
           </el-descriptions-item>
@@ -291,23 +329,60 @@
             </el-tag>
           </el-descriptions-item>
           <el-descriptions-item label="项目负责人">
-            {{ currentDetail.registration?.applicantName || currentDetail.applicantName || currentDetail._applicantName || '-' }}
+            {{ displayProjectLeaderName }}
+          </el-descriptions-item>
+          <el-descriptions-item label="联系方式">
+            {{ displayProjectLeaderPhone }}
+          </el-descriptions-item>
+          <el-descriptions-item label="项目负责人职称">
+            {{ displayProjectLeaderTitle }}
+          </el-descriptions-item>
+          <el-descriptions-item label="报名人">
+            {{ displayApplicantName }}
           </el-descriptions-item>
           <el-descriptions-item label="提交时间">
             {{ formatDate(currentDetail.registration?.submittedAt || currentDetail.submittedAt) }}
           </el-descriptions-item>
         </el-descriptions>
         
-        <!-- 活动说明 -->
+        <!-- 活动信息 -->
         <template v-if="currentDetail?.activityInfo">
-          <el-divider content-position="left">活动说明</el-divider>
+          <el-divider content-position="left">活动信息</el-divider>
           <el-descriptions :column="2" border size="small">
-            <el-descriptions-item label="主题">{{ currentDetail.activityInfo.theme || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="关键词">{{ currentDetail.activityInfo.keywords || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="平均工龄（年）">{{ currentDetail.activityInfo.avgWorkYears ?? '-' }}</el-descriptions-item>
-            <el-descriptions-item label="平均年龄">{{ currentDetail.activityInfo.avgAge ?? '-' }}</el-descriptions-item>
-            <el-descriptions-item label="跨部门">{{ currentDetail.activityInfo.crossDepartment ? '是' : '否' }}</el-descriptions-item>
-            <el-descriptions-item label="人工智能应用相关">{{ currentDetail.activityInfo.relatedToDigitalAi ? '是' : '否' }}</el-descriptions-item>
+            <el-descriptions-item label="活动主题" :span="2">
+              {{ currentDetail.activityInfo.theme || '-' }}
+            </el-descriptions-item>
+            <el-descriptions-item label="关键词" :span="2">
+              {{ currentDetail.activityInfo.keywords || '-' }}
+            </el-descriptions-item>
+            <el-descriptions-item label="主题类型">
+              {{ currentDetail.activityInfo.subjectTypeLabel || currentDetail.activityInfo.subjectTypeCode || '未填写' }}
+            </el-descriptions-item>
+            <el-descriptions-item label="运用手法">
+              {{ currentDetail.activityInfo.methodLabel || currentDetail.activityInfo.methodCode || '未填写' }}
+            </el-descriptions-item>
+            <el-descriptions-item label="改善就医感受">
+              {{ getExperienceImproveDisplay(currentDetail.activityInfo) }}
+            </el-descriptions-item>
+            <el-descriptions-item label="医疗质量安全主题">
+              {{ getQualityTopicDisplay(currentDetail.activityInfo) }}
+            </el-descriptions-item>
+            <el-descriptions-item label="平均工作年限">
+              {{ currentDetail.activityInfo.avgWorkYears ?? '-' }} 年
+            </el-descriptions-item>
+            <el-descriptions-item label="平均年龄">
+              {{ currentDetail.activityInfo.avgAge ?? '-' }} 岁
+            </el-descriptions-item>
+            <el-descriptions-item label="是否跨部门">
+              <el-tag :type="currentDetail.activityInfo.crossDepartment ? 'success' : 'info'" size="small">
+                {{ currentDetail.activityInfo.crossDepartment ? '是' : '否' }}
+              </el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item label="是否与人工智能应用相关">
+              <el-tag :type="currentDetail.activityInfo.relatedToDigitalAi ? 'success' : 'info'" size="small">
+                {{ currentDetail.activityInfo.relatedToDigitalAi ? '是' : '否' }}
+              </el-tag>
+            </el-descriptions-item>
           </el-descriptions>
         </template>
 
@@ -315,22 +390,25 @@
         <template v-if="currentDetail?.projectSummary">
           <el-divider content-position="left">项目摘要</el-divider>
           <el-descriptions :column="1" border size="small">
+            <el-descriptions-item v-if="currentDetail.projectSummary.theme" label="主题">
+              <div style="white-space:pre-wrap;line-height:1.7">{{ currentDetail.projectSummary.theme }}</div>
+            </el-descriptions-item>
             <el-descriptions-item v-if="currentDetail.projectSummary.plan" label="计划">
               <div style="white-space:pre-wrap;line-height:1.7">{{ currentDetail.projectSummary.plan }}</div>
             </el-descriptions-item>
-            <el-descriptions-item v-if="currentDetail.projectSummary.problem" label="问题结构">
+            <el-descriptions-item v-if="currentDetail.projectSummary.problem" label="问题结构与对策措施探讨">
               <div style="white-space:pre-wrap;line-height:1.7">{{ currentDetail.projectSummary.problem }}</div>
             </el-descriptions-item>
-            <el-descriptions-item v-if="currentDetail.projectSummary.action" label="对策">
+            <el-descriptions-item v-if="currentDetail.projectSummary.action" label="对策行动过程">
               <div style="white-space:pre-wrap;line-height:1.7">{{ currentDetail.projectSummary.action }}</div>
             </el-descriptions-item>
-            <el-descriptions-item v-if="currentDetail.projectSummary.success" label="成果">
+            <el-descriptions-item v-if="currentDetail.projectSummary.success" label="成果表现">
               <div style="white-space:pre-wrap;line-height:1.7">{{ currentDetail.projectSummary.success }}</div>
             </el-descriptions-item>
-            <el-descriptions-item v-if="currentDetail.projectSummary.discussion" label="讨论">
+            <el-descriptions-item v-if="currentDetail.projectSummary.discussion" label="讨论总结">
               <div style="white-space:pre-wrap;line-height:1.7">{{ currentDetail.projectSummary.discussion }}</div>
             </el-descriptions-item>
-            <el-descriptions-item v-if="currentDetail.projectSummary.operation" label="运营">
+            <el-descriptions-item v-if="currentDetail.projectSummary.operation" label="运作">
               <div style="white-space:pre-wrap;line-height:1.7">{{ currentDetail.projectSummary.operation }}</div>
             </el-descriptions-item>
             <el-descriptions-item v-if="currentDetail.projectSummary.presentation" label="展示">
@@ -345,7 +423,12 @@
           <el-table-column prop="name" label="姓名" />
           <el-table-column prop="role" label="角色" width="100">
             <template #default="{ row }">
-              {{ row.role === 'PARTICIPANT' ? '参与人员' : '辅导员' }}
+              {{ getMemberRoleLabel(row.role) }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="sortOrder" label="排序" width="80">
+            <template #default="{ row }">
+              {{ row.role === 'PARTICIPANT' ? (row.sortOrder ?? '—') : '—' }}
             </template>
           </el-table-column>
           <el-table-column prop="title" label="职称" />
@@ -393,6 +476,14 @@
       </div>
       
       <template #footer>
+        <el-button
+          type="success"
+          plain
+          :loading="exportingDetailActivity"
+          @click="handleExportDetailActivity"
+        >
+          导出活动信息 Excel
+        </el-button>
         <el-button
           v-if="(currentDetail?.registration?.status || currentDetail?.status) === 'SUBMITTED'"
           type="warning"
@@ -473,10 +564,16 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { filterRegistrations, deleteRegistration } from '@/api/admin'
+import {
+  filterRegistrations,
+  deleteRegistration,
+  exportRegistrationSummaries,
+  exportRegistrationActivityDetails
+} from '@/api/admin'
 import { getRegistration, returnRegistration } from '@/api/registration'
 import { downloadMaterial } from '@/api/material'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
+import FillTableArea from '@/components/FillTableArea.vue'
 import { getCompetitions } from '@/api/competition'
 import { getCurrentCompetitionId } from '@/utils/competition'
 import dayjs from 'dayjs'
@@ -486,6 +583,68 @@ const detailLoading = ref(false)
 const registrations = ref([])
 const competitions = ref([])
 const currentDetail = ref(null)
+
+const detailRegistration = computed(() => {
+  const d = currentDetail.value
+  if (!d) return {}
+  return d.registration || d
+})
+
+/** 报名时自选的机构等级（与 RegisterForm 字典 registration_institution_level 一致） */
+const displayInstitutionLevel = computed(() => {
+  const d = currentDetail.value
+  if (!d) return ''
+  return d.institutionLevelLabel || ''
+})
+
+/** 报名时自选的医院类型（与 RegisterForm 字典 hospital_type 一致） */
+const displayHospitalType = computed(() => {
+  const d = currentDetail.value
+  if (!d) return ''
+  return d.hospitalTypeLabel || ''
+})
+
+/** 报名人（详情接口不含时由列表行 _applicantName 补全） */
+const displayApplicantName = computed(() => {
+  const d = currentDetail.value
+  if (!d) return '-'
+  return d.applicantName || d.registration?.applicantName || d._applicantName || '-'
+})
+
+/** 团队成员中的圈长（旧数据可能没有 projectLeader* 字段） */
+const leaderMember = computed(() => {
+  const members = currentDetail.value?.members || []
+  return members.find(m => m.role === 'LEADER') || null
+})
+
+/**
+ * 项目负责人姓名：新字段优先；旧数据回退到报名人姓名（fa42bcb 之前即如此展示）
+ */
+const displayProjectLeaderName = computed(() => {
+  const reg = detailRegistration.value
+  if (reg?.projectLeaderName) return reg.projectLeaderName
+  const applicant = displayApplicantName.value
+  if (applicant && applicant !== '-') return applicant
+  if (leaderMember.value?.name) return leaderMember.value.name
+  return '-'
+})
+
+const displayProjectLeaderPhone = computed(() => {
+  const phone = detailRegistration.value?.projectLeaderPhone
+  return phone || '-'
+})
+
+const displayProjectLeaderTitle = computed(() => {
+  const reg = detailRegistration.value
+  if (reg?.projectLeaderTitle) return reg.projectLeaderTitle
+  if (leaderMember.value?.title) return leaderMember.value.title
+  return '-'
+})
+const selectedRows = ref([])
+const exportingSummaries = ref(false)
+const exportingActivity = ref(false)
+const exportingDetailActivity = ref(false)
+
 const detailDialogVisible = ref(false)
 const filePreviewVisible = ref(false)
 const previewMaterialId = ref(null)
@@ -584,6 +743,120 @@ const resetFilters = () => {
   filters.hasPaymentProof = null
   currentPage.value = 1
   loadRegistrations()
+}
+
+const handleSelectionChange = (rows) => {
+  selectedRows.value = rows || []
+}
+
+const resolveExportIds = () => {
+  if (selectedRows.value.length > 0) {
+    return selectedRows.value.map(r => r.registrationId || r.id).filter(Boolean)
+  }
+  return undefined
+}
+
+const parseBlobError = async (blob) => {
+  if (!blob || blob.type === 'application/json' || (blob.type && blob.type.includes('json'))) {
+    try {
+      const text = await blob.text()
+      const json = JSON.parse(text)
+      return json.message || json.error || '导出失败'
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
+const downloadBlobFile = (blob, filename) => {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}
+
+const handleExportSummaries = async () => {
+  if (!filters.competitionId) {
+    ElMessage.warning('请先选择赛事')
+    return
+  }
+  exportingSummaries.value = true
+  try {
+    const ids = resolveExportIds()
+    const blob = await exportRegistrationSummaries(filters.competitionId, ids)
+    const errMsg = await parseBlobError(blob)
+    if (errMsg) {
+      ElMessage.error(errMsg)
+      return
+    }
+    const ts = dayjs().format('YYYYMMDD_HHmm')
+    downloadBlobFile(blob, `项目摘要_${ts}.xlsx`)
+    ElMessage.success('项目摘要导出成功')
+  } catch (error) {
+    console.error('导出项目摘要失败:', error)
+    ElMessage.error('导出项目摘要失败')
+  } finally {
+    exportingSummaries.value = false
+  }
+}
+
+const handleExportActivityDetails = async () => {
+  if (!filters.competitionId) {
+    ElMessage.warning('请先选择赛事')
+    return
+  }
+  exportingActivity.value = true
+  try {
+    const ids = resolveExportIds()
+    const blob = await exportRegistrationActivityDetails(filters.competitionId, ids)
+    const errMsg = await parseBlobError(blob)
+    if (errMsg) {
+      ElMessage.error(errMsg)
+      return
+    }
+    const ts = dayjs().format('YYYYMMDD_HHmm')
+    downloadBlobFile(blob, `报名活动信息_${ts}.xlsx`)
+    ElMessage.success('活动信息导出成功')
+  } catch (error) {
+    console.error('导出活动信息失败:', error)
+    ElMessage.error('导出活动信息失败')
+  } finally {
+    exportingActivity.value = false
+  }
+}
+
+const handleExportDetailActivity = async () => {
+  const regId = currentDetail.value?.registration?.id || currentDetail.value?.id
+  const competitionId = filters.competitionId || currentDetail.value?.competitionId
+  if (!regId || !competitionId) {
+    ElMessage.warning('无法获取项目信息')
+    return
+  }
+  exportingDetailActivity.value = true
+  try {
+    const blob = await exportRegistrationActivityDetails(competitionId, [regId])
+    const errMsg = await parseBlobError(blob)
+    if (errMsg) {
+      ElMessage.error(errMsg)
+      return
+    }
+    const name = currentDetail.value?.registration?.projectName
+      || currentDetail.value?.projectName
+      || regId
+    const ts = dayjs().format('YYYYMMDD_HHmm')
+    downloadBlobFile(blob, `活动信息_${name}_${ts}.xlsx`)
+    ElMessage.success('导出成功')
+  } catch (error) {
+    console.error('导出详情活动信息失败:', error)
+    ElMessage.error('导出失败')
+  } finally {
+    exportingDetailActivity.value = false
+  }
 }
 
 const viewDetail = async (row) => {
@@ -785,11 +1058,43 @@ const getStatusType = (status) => {
   return map[status] || ''
 }
 
+const getExperienceImproveDisplay = (activityInfo) => {
+  if (!activityInfo) return '未填写'
+  if (activityInfo.experienceImproveCode === 'other') {
+    return activityInfo.experienceImproveOther || '其他'
+  }
+  return activityInfo.experienceImproveLabel || '未填写'
+}
+
+const getQualityTopicDisplay = (activityInfo) => {
+  if (!activityInfo) return '未填写'
+  if (activityInfo.qualityTopicCode === 'other') {
+    return activityInfo.qualityTopicOther || '其他'
+  }
+  return activityInfo.qualityTopicLabel || '未填写'
+}
+
+const getMemberRoleLabel = (role) => {
+  const map = {
+    LEADER: '圈长',
+    PARTICIPANT: '参与人员',
+    MENTOR: '辅导员'
+  }
+  return map[role] || role
+}
+
 const getMaterialTypeName = (type) => {
   const map = {
-    'registration_form': '报名表',
-    'result_report': '成果报告书',
-    'evidence': '佐证材料'
+    REGISTRATION_FORM_DOC: '报名表 Word',
+    REGISTRATION_FORM_PDF: '报名表 PDF',
+    REPORT_DOC: '成果报告书 Word',
+    REPORT_PDF: '成果报告书 PDF',
+    REPORT: '成果报告书',
+    EVIDENCE: '佐证材料',
+    payment_proof: '缴费凭证',
+    registration_form: '报名表',
+    result_report: '成果报告书',
+    evidence: '佐证材料'
   }
   return map[type] || type
 }
@@ -818,8 +1123,6 @@ onMounted(async () => {
 
 <style scoped lang="scss">
 .ops-registrations-page {
-  padding: 20px;
-  
   .card-header {
     display: flex;
     align-items: center;
@@ -831,7 +1134,7 @@ onMounted(async () => {
   .filter-form {
     margin-bottom: 20px;
   }
-  
+
   .active-filters {
     margin-bottom: 20px;
     padding: 10px;

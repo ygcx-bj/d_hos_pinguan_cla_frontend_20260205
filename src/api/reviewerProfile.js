@@ -69,6 +69,36 @@ export function updateReviewerProfile(id, data) {
 }
 
 /**
+ * 管理员上传评委身份证图片
+ * @param {number|string} id
+ * @param {'FRONT'|'BACK'} side
+ * @param {File} file
+ */
+export function uploadReviewerIdCard(id, side, file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request({
+    url: `/admin/reviewers/${id}/profile/id-card?side=${side}`,
+    method: 'post',
+    data: formData,
+    headers: { 'Content-Type': 'multipart/form-data' }
+  })
+}
+
+/**
+ * 管理员查看评委身份证图片
+ * @param {number|string} id
+ * @param {'FRONT'|'BACK'} side
+ */
+export function getReviewerIdCardStream(id, side) {
+  return request({
+    url: `/admin/reviewers/${id}/id-card/${side}`,
+    method: 'get',
+    responseType: 'blob'
+  })
+}
+
+/**
  * 管理员修改评委所属机构
  */
 export function adminChangeReviewerInstitution(id, data) {

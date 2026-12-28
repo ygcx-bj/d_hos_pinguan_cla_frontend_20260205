@@ -1,6 +1,6 @@
 <template>
-  <div class="score-page">
-    <el-card class="score-card">
+  <div class="page-fill score-page">
+    <el-card class="page-fill-card score-card">
       <template #header>
         <div class="card-header">
           <span>面谈专家打分列表</span>
@@ -21,19 +21,14 @@
         </div>
       </template>
       
-      <!-- 评分列表：顶部 + 底部双向滚动轨 -->
-      <div class="dual-scroll-wrapper">
-        <div ref="topScrollRef" class="dual-scroll-track dual-scroll-top" @scroll="onTopScroll">
-          <div ref="topScrollInnerRef" class="dual-scroll-inner"></div>
-        </div>
+      <FillTableArea v-slot="{ height }">
         <el-table
-          ref="tableRef"
           v-loading="loading"
-          :data="scores"
+          :data="pagedScores"
           border
           stripe
           style="width: 100%"
-          max-height="calc(100vh - 200px)"
+          :height="height"
         >
         <el-table-column prop="registrationId" label="项目编号" width="80" align="center" />
         <el-table-column label="决赛顺序" width="80" align="center">
@@ -98,10 +93,19 @@
           </template>
         </el-table-column>
         </el-table>
+      </FillTableArea>
+
+      <div v-if="scores.length > 0" class="page-fill-footer list-footer">
+        <span class="score-count-bar">共 {{ scores.length }} 条评委评分记录</span>
+        <el-pagination
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          :total="scores.length"
+          :page-sizes="pageSizes"
+          :background="true"
+          layout="total, sizes, prev, pager, next, jumper"
+        />
       </div>
-      
-      <!-- 统计信息 -->
-      <div v-if="scores.length > 0" class="score-count-bar">共 {{ scores.length }} 条评委评分记录</div>
 
       <!-- 空状态 -->
       <el-empty v-if="!loading && scores.length === 0" description="暂无评分记录" />
@@ -149,67 +153,32 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
 import { getInterviewScores, returnScore } from '@/api/review'
 import { getCurrentCompetitionId } from '@/utils/competition'
 import { flattenScoreListRows } from '@/utils/scoreListFlatten'
 import { useUserStore } from '@/stores/user'
+import FillTableArea from '@/components/FillTableArea.vue'
 import * as XLSX from 'xlsx'
 import dayjs from 'dayjs'
 
 const userStore = useUserStore()
 
-// 双向滚动轨同步
-const tableRef = ref(null)
-const topScrollRef = ref(null)
-const topScrollInnerRef = ref(null)
-let tableBodyEl = null
-let isSyncingTop = false
-let isSyncingTable = false
-let scrollResizeObserver = null
-
-const getTableBodyEl = () => tableRef.value?.$el?.querySelector('.el-scrollbar__wrap')
-
-const onTopScroll = () => {
-  if (isSyncingTable) return
-  isSyncingTop = true
-  const el = getTableBodyEl()
-  if (el) el.scrollLeft = topScrollRef.value.scrollLeft
-  isSyncingTop = false
-}
-
-const onTableBodyScroll = () => {
-  if (isSyncingTop) return
-  isSyncingTable = true
-  if (topScrollRef.value) topScrollRef.value.scrollLeft = tableBodyEl.scrollLeft
-  isSyncingTable = false
-}
-
-const updateTopScrollWidth = () => {
-  const el = getTableBodyEl()
-  if (el && topScrollInnerRef.value) {
-    topScrollInnerRef.value.style.width = el.scrollWidth + 'px'
-  }
-}
-
-const initDualScroll = () => {
-  tableBodyEl = getTableBodyEl()
-  if (!tableBodyEl) return
-  tableBodyEl.addEventListener('scroll', onTableBodyScroll)
-  updateTopScrollWidth()
-  scrollResizeObserver = new ResizeObserver(updateTopScrollWidth)
-  scrollResizeObserver.observe(tableBodyEl)
-}
-
-onBeforeUnmount(() => {
-  if (tableBodyEl) tableBodyEl.removeEventListener('scroll', onTableBodyScroll)
-  if (scrollResizeObserver) scrollResizeObserver.disconnect()
-})
-
 const loading = ref(false)
 const scores = ref([])
+const currentPage = ref(1)
+const pageSize = ref(20)
+const pageSizes = [10, 20, 50, 100]
+const pagedScores = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return scores.value.slice(start, start + pageSize.value)
+})
+watch(scores, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / pageSize.value) || 1)
+  if (currentPage.value > maxPage) currentPage.value = maxPage
+})
 
 const filters = reactive({
   reviewerStatus: '',
@@ -247,7 +216,7 @@ const loadData = async () => {
     const res = await getInterviewScores(params)
     if (res.success) {
       scores.value = flattenScoreListRows(res.data || [], 'INTERVIEW')
-      nextTick(updateTopScrollWidth)
+      currentPage.value = 1
     } else {
       ElMessage.error(res.message || '加载失败')
     }
@@ -353,63 +322,25 @@ function formatScore1(v) {
 
 onMounted(() => {
   loadData()
-  nextTick(() => {
-    initDualScroll()
-  })
 })
 </script>
 
 <style scoped lang="scss">
-.dual-scroll-wrapper {
-  position: relative;
-
-  // 纵向滚动条（el-table 内部）—— 深色常显、宽度固定不扩张
-  :deep(.el-scrollbar__bar.is-vertical),
-  :deep(.el-scrollbar__bar.is-vertical:hover) {
-    width: 10px !important;
-    opacity: 1 !important;
-    right: 0;
-  }
-  :deep(.el-scrollbar__bar.is-vertical .el-scrollbar__thumb) {
-    background: #6b7280;
-    border-radius: 5px;
-    opacity: 1 !important;
-    &:hover { background: #374151; }
-  }
-  :deep(.el-scrollbar__wrap) {
-    scrollbar-width: thin;
-    scrollbar-color: #6b7280 #e5e7eb;
-  }
-}
-
-.dual-scroll-track {
-  overflow-x: auto;
-  overflow-y: hidden;
-  width: 100%;
-  &::-webkit-scrollbar { height: 8px; }
-  &::-webkit-scrollbar-track { background: #f5f5f5; border-radius: 4px; }
-  &::-webkit-scrollbar-thumb { background: #c0c4cc; border-radius: 4px;
-    &:hover { background: #909399; }
-  }
-}
-.dual-scroll-top {
-  margin-bottom: 2px;
-}
-.dual-scroll-inner {
-  height: 1px;
-  min-width: 100%;
+.list-footer {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .score-count-bar {
-  margin-top: 8px;
   font-size: 12px;
   color: #909399;
-  text-align: right;
 }
 
 .score-page {
-  padding: 20px;
-
   .score-card {
     :deep(.el-card__header) { padding: 10px 16px; }
     :deep(.el-card__body) { padding: 12px 16px; }

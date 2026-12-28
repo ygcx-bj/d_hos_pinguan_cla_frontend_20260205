@@ -9,6 +9,12 @@ const routes = [
     meta: { title: '登录 - 浙江省品管大赛' }
   },
   {
+    path: '/sso',
+    name: 'Sso',
+    component: () => import('@/views/Sso.vue'),
+    meta: { title: '单点登录 - 浙江省品管大赛', public: true }
+  },
+  {
     path: '/mobile-qr',
     name: 'MobileQr',
     component: () => import('@/views/MobileQr.vue'),
@@ -291,7 +297,7 @@ const routes = [
         path: 'dictionaries',
         name: 'Dictionaries',
         component: () => import('@/views/ops/Dictionaries.vue'),
-        meta: { title: '字典管理' }
+        meta: { title: '字典配置' }
       },
       {
         path: 'templates',

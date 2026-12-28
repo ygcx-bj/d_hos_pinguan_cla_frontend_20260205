@@ -38,6 +38,23 @@ export function loginWithPassword(data) {
   })
 }
 
+export function getCaptcha() {
+  return request({
+    url: '/auth/captcha',
+    method: 'get',
+    skipAuth: true
+  })
+}
+
+export function ssoExchange(ticket) {
+  return request({
+    url: '/auth/sso/exchange',
+    method: 'post',
+    data: { ticket },
+    skipAuth: true
+  })
+}
+
 /**
  * 修改密码
  */

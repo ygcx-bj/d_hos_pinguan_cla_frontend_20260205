@@ -112,9 +112,10 @@
       <div v-show="!sec.pending">
         <el-empty v-if="pendingTasksFiltered.length === 0 && !loading" description="暂无待评分项目" :image-size="80" />
         <div v-for="(task, idx) in pendingTasksFiltered" :key="task.id" class="task-row">
-          <span class="task-seq">{{ idx + 1 }}</span>
+          <span class="task-seq" :class="{ 'is-final': isFinalTab }">{{ taskSeq(task, idx) }}</span>
           <span class="task-name">{{ task.projectName || '-' }}</span>
           <div class="task-inline-meta">
+            <el-tag v-if="task.sessionCode" type="warning" size="small">{{ task.sessionCode }}</el-tag>
             <el-tag v-if="task.registrationId" type="info" size="small">编号 {{ task.registrationId }}</el-tag>
             <el-tag v-if="task.status === 'RETURNED'" type="danger" size="small">已退回，请重评</el-tag>
             <el-tag v-else-if="task.status === 'CONFIRMED'" size="small">已确认</el-tag>
@@ -143,9 +144,10 @@
       <div v-show="!sec.draft">
         <el-empty v-if="draftTasksFiltered.length === 0 && !loading" description="暂无已评分项目" :image-size="80" />
         <div v-for="(task, idx) in draftTasksFiltered" :key="task.id" class="task-row task-row-draft">
-          <span class="task-seq">{{ idx + 1 }}</span>
+          <span class="task-seq" :class="{ 'is-final': isFinalTab }">{{ taskSeq(task, idx) }}</span>
           <span class="task-name">{{ task.projectName || '-' }}</span>
           <div class="task-inline-meta">
+            <el-tag v-if="task.sessionCode" type="warning" size="small">{{ task.sessionCode }}</el-tag>
             <el-tag v-if="task.registrationId" type="info" size="small">编号 {{ task.registrationId }}</el-tag>
             <span v-if="task.total != null" class="task-score pending-score">{{ task.total }} 分</span>
             <el-tag type="primary" size="small">草稿</el-tag>
@@ -174,9 +176,10 @@
       <div v-show="!sec.scored">
         <el-empty v-if="scoredTasksFiltered.length === 0 && !loading" description="暂无已提交项目" :image-size="80" />
         <div v-for="(task, idx) in scoredTasksFiltered" :key="task.id" class="task-row">
-          <span class="task-seq">{{ idx + 1 }}</span>
+          <span class="task-seq" :class="{ 'is-final': isFinalTab }">{{ taskSeq(task, idx) }}</span>
           <span class="task-name">{{ task.projectName || '-' }}</span>
           <div class="task-inline-meta">
+            <el-tag v-if="task.sessionCode" type="warning" size="small">{{ task.sessionCode }}</el-tag>
             <el-tag v-if="task.registrationId" type="info" size="small">编号 {{ task.registrationId }}</el-tag>
             <span v-if="task.total != null" class="task-score scored-score">{{ task.total }} 分</span>
             <el-tag type="success" size="small">已提交</el-tag>
@@ -199,9 +202,11 @@
           <el-tag type="info" round>{{ recusedTasksFiltered.length }}</el-tag>
         </div>
       </template>
-      <div v-for="task in recusedTasksFiltered" :key="task.id" class="task-row task-row-muted">
+      <div v-for="(task, idx) in recusedTasksFiltered" :key="task.id" class="task-row task-row-muted">
+        <span class="task-seq" :class="{ 'is-final': isFinalTab }">{{ taskSeq(task, idx) }}</span>
         <span class="task-name">{{ task.projectName || '-' }}</span>
         <div class="task-inline-meta">
+            <el-tag v-if="task.sessionCode" type="warning" size="small">{{ task.sessionCode }}</el-tag>
           <el-tag type="info" size="small">已规避</el-tag>
           <span class="meta-sep">·</span>
           <span class="meta-text">{{ task.institutionName || '-' }}</span>
@@ -290,6 +295,17 @@ const sortByInterviewOrder = (list) => {
     const ia = interviewOrderMap.has(a.registrationId) ? interviewOrderMap.get(a.registrationId) : 9999
     const ib = interviewOrderMap.has(b.registrationId) ? interviewOrderMap.get(b.registrationId) : 9999
     return ia - ib
+  })
+}
+
+const sortBySessionOrder = (list) => {
+  return [...list].sort((a, b) => {
+    const c = String(a.sessionCode || '').localeCompare(String(b.sessionCode || ''), 'zh-CN')
+    if (c !== 0) return c
+    const oa = a.sessionOrder == null || a.sessionOrder === '' ? 9999 : Number(a.sessionOrder)
+    const ob = b.sessionOrder == null || b.sessionOrder === '' ? 9999 : Number(b.sessionOrder)
+    if (oa !== ob) return oa - ob
+    return Number(a.registrationId || 0) - Number(b.registrationId || 0)
   })
 }
 const submitting = ref(false)
@@ -400,6 +416,20 @@ const stageTabCount = (stage) =>
 
 // 按当前 Tab 过滤
 const filteredTasks = computed(() => tasks.value.filter(t => t.stage === activeStageTab.value))
+const isFinalTab = computed(() => activeStageTab.value === 'FINAL')
+
+const sortCurrentStageList = (list) => {
+  if (activeStageTab.value === 'FINAL') return sortBySessionOrder(list)
+  if (activeStageTab.value === 'INTERVIEW') return sortByInterviewOrder(list)
+  return list
+}
+
+const taskSeq = (task, idx) => {
+  if (isFinalTab.value && task.sessionOrder != null && task.sessionOrder !== '') {
+    return task.sessionOrder
+  }
+  return idx + 1
+}
 
 // ── 各状态分区（均基于 filteredTasks，随 Tab 切换）─────────────────
 
@@ -408,12 +438,12 @@ const pendingTasks = computed(() =>
   tasks.value.filter(t => ['PENDING', 'CONFIRMED', 'RETURNED'].includes(t.status))
 )
 const pendingTasksFiltered = computed(() =>
-  filteredTasks.value.filter(t => ['PENDING', 'CONFIRMED', 'RETURNED'].includes(t.status))
+  sortCurrentStageList(filteredTasks.value.filter(t => ['PENDING', 'CONFIRMED', 'RETURNED'].includes(t.status)))
 )
 
 // 已评分草稿：DRAFT（已打分，尚未提交）
 const draftTasksFiltered = computed(() =>
-  filteredTasks.value.filter(t => t.status === 'DRAFT')
+  sortCurrentStageList(filteredTasks.value.filter(t => t.status === 'DRAFT'))
 )
 
 // 已提交：SCORED / COMPLETED
@@ -421,12 +451,12 @@ const scoredTasks = computed(() =>
   tasks.value.filter(t => ['SCORED', 'COMPLETED'].includes(t.status))
 )
 const scoredTasksFiltered = computed(() =>
-  filteredTasks.value.filter(t => ['SCORED', 'COMPLETED'].includes(t.status))
+  sortCurrentStageList(filteredTasks.value.filter(t => ['SCORED', 'COMPLETED'].includes(t.status)))
 )
 
 // 已规避
 const recusedTasksFiltered = computed(() =>
-  filteredTasks.value.filter(t => t.status === 'RECUSED')
+  sortCurrentStageList(filteredTasks.value.filter(t => t.status === 'RECUSED'))
 )
 
 // 统计卡片跟着当前 Tab 联动，始终反映当前阶段的数字
@@ -660,6 +690,7 @@ const loadData = async () => {
             total: t.draftScore?.total ?? null,
             draftScore: t.draftScore || null
           }))
+        finalTasks = sortBySessionOrder(finalTasks)
       }
       tasks.value = [...nonFinal, ...finalTasks]
       autoSelectTab()
@@ -1147,6 +1178,18 @@ onUnmounted(() => {
   font-size: 12px;
   font-weight: 600;
   flex-shrink: 0;
+
+  &.is-final {
+    min-width: 32px;
+    width: auto;
+    padding: 0 8px;
+    height: 32px;
+    border-radius: 6px;
+    background: #409eff;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 800;
+  }
 }
 
 .task-name {

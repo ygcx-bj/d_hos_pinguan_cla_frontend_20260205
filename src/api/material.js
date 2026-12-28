@@ -1,9 +1,8 @@
 import request from '@/utils/request'
 
 /**
- * 材料 download/preview 仅用于「已提交」正式项目（material_files 表）。
- * 草稿材料在 registration_draft_material_files，id 不互通；
- * 草稿期请用 GET /registrations/{draftId}/materials 展示 fileName，勿调本模块 download/preview。
+ * /materials/{id}/preview|download 只认正式表 material_files。
+ * 草稿材料请用 /registrations/{id}/materials/{materialId}/preview（草稿/正式都能预览）。
  */
 
 /** 大文件上传（含 MinIO）可能超过默认 30s，单独放宽；不重试以免重复传整包 */
@@ -62,6 +61,19 @@ export function getMaterialsByRegistration(registrationId) {
 export function previewMaterialBlob(materialId) {
   return request({
     url: `/materials/${materialId}/preview`,
+    method: 'get',
+    responseType: 'blob',
+    timeout: MATERIAL_UPLOAD_TIMEOUT_MS
+  })
+}
+
+/**
+ * 预览当前报名下的材料（草稿/正式均可）
+ * GET /api/registrations/{registrationId}/materials/{materialId}/preview
+ */
+export function previewRegistrationMaterialBlob(registrationId, materialId) {
+  return request({
+    url: `/registrations/${registrationId}/materials/${materialId}/preview`,
     method: 'get',
     responseType: 'blob',
     timeout: MATERIAL_UPLOAD_TIMEOUT_MS

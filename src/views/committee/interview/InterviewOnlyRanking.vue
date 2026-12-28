@@ -1,53 +1,46 @@
 <template>
-  <div class="interview-only-ranking">
+  <div class="page-fill interview-only-ranking">
+    <div class="page-fill-toolbar">
     <StageProgress />
 
-    <!-- 操作区 -->
-    <el-card class="action-card" shadow="hover">
-      <template #header>
-        <div class="card-header">
-          <span class="card-title">面谈标化得分</span>
-          <el-tag type="info" effect="plain">仅用面谈打分 · 系数调整 · 全组别</el-tag>
-        </div>
-      </template>
-
-      <el-alert
-        title="适用全部组别（基层/综合/进阶），仅使用面谈打分通过系数调整（An / B / Cn / D）排名，与合分路（INTERVIEW）完全隔离，无入围线配置。"
-        type="info"
-        :closable="false"
-        show-icon
-        style="margin-bottom: 16px"
-      />
-
-      <div class="action-row">
-        <el-button type="primary" :loading="computing" @click="handleCompute">
-          计算排名
-        </el-button>
-        <div v-if="computing" style="margin-left: 12px; display: flex; flex-direction: column; gap: 4px; min-width: 220px;">
+    <el-card class="toolbar-card" shadow="never">
+      <el-form inline class="toolbar-form">
+        <el-form-item>
+          <el-button type="primary" :loading="computing" @click="handleCompute">
+            计算排名
+          </el-button>
+        </el-form-item>
+        <el-form-item v-if="computing" class="toolbar-progress">
           <el-progress
             :percentage="computeProgress"
             :striped="true"
             :striped-flow="true"
             :duration="10"
-            style="width: 220px;"
+            style="width: 180px;"
           />
           <el-text type="primary" size="small">{{ computeProgressMsg || computeStatusText }}</el-text>
-        </div>
-        <el-text v-else-if="!snapshotTime" type="warning" size="small" style="margin-left: 12px">
-          暂无快照，请先「计算排名」
-        </el-text>
-      </div>
-    </el-card>
-
-    <!-- 筛选 -->
-    <el-card class="filter-card" shadow="never">
-      <el-form inline>
+        </el-form-item>
+        <el-form-item v-else-if="!snapshotTime" class="toolbar-snapshot">
+          <el-text type="warning" size="small">
+            暂无快照
+          </el-text>
+        </el-form-item>
         <el-form-item label="组别">
           <el-select v-model="filterGroupType" clearable placeholder="全部组别" style="width: 130px" @change="applyFilter">
             <el-option label="基层组" value="BASIC" />
             <el-option label="综合组" value="COMPREHENSIVE" />
             <el-option label="进阶组" value="ADVANCED" />
           </el-select>
+        </el-form-item>
+        <el-form-item label="项目编号">
+          <el-input
+            v-model="filterRegistrationId"
+            clearable
+            placeholder="请输入项目编号"
+            style="width: 140px"
+            @clear="applyFilter"
+            @keyup.enter="applyFilter"
+          />
         </el-form-item>
         <el-form-item label="搜索">
           <el-input v-model="filterKeyword" clearable placeholder="项目名称" style="width: 180px" @clear="applyFilter" @keyup.enter="applyFilter" />
@@ -61,21 +54,27 @@
         </el-form-item>
       </el-form>
     </el-card>
+    </div>
 
     <!-- 排名列表 -->
-    <el-card shadow="hover">
+    <el-card shadow="hover" class="page-fill-card">
       <template #header>
         <div class="card-header">
           <span class="card-title">面谈标化得分 · 调整分列表</span>
-          <el-tag type="info">stage = INTERVIEW_ONLY</el-tag>
+          <el-button type="primary" link @click="ruleDialogVisible = true">
+            <el-icon style="margin-right: 4px"><QuestionFilled /></el-icon>
+            评分调整说明（An / B / Cn / D）
+          </el-button>
         </div>
       </template>
 
+      <FillTableArea v-slot="{ height }">
       <el-table
-        :data="filteredRows"
+        :data="pagedRows"
         v-loading="loading"
         border
         stripe
+        :height="height"
         style="width: 100%"
       >
         <!-- 排名 -->
@@ -175,37 +174,44 @@
           </template>
         </el-table-column>
       </el-table>
+      </FillTableArea>
 
       <div v-if="!loading && filteredRows.length === 0" style="padding: 20px 0">
         <el-empty description="暂无排名数据，请先触发算分计算" />
       </div>
-      <div v-if="filteredRows.length > 0" style="padding: 8px 0; color: #909399; font-size: 13px">
-        共 {{ filteredRows.length }} 条
+      <div v-if="filteredRows.length > 0" class="page-fill-footer list-footer">
+        <span>共 {{ filteredRows.length }} 条</span>
+        <el-pagination
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          :total="filteredRows.length"
+          :page-sizes="pageSizes"
+          :background="true"
+          layout="total, sizes, prev, pager, next, jumper"
+        />
       </div>
     </el-card>
 
-    <!-- 算法说明 -->
-    <el-collapse v-model="ruleOpen" style="margin-top: 12px">
-      <el-collapse-item name="rule">
-        <template #title>
-          <span style="font-weight: 600">评分调整说明（An / B / Cn / D）</span>
-        </template>
-        <div style="padding: 8px 16px; line-height: 1.8; color: #606266">
-          <ol>
-            <li>评分以 <strong>80 分</strong>为基准。</li>
-            <li>同组别内：小组均分 <strong>An</strong>，全组均分 <strong>B</strong>，系数 <strong>Cn = An ÷ B</strong>，调整分 <strong>D = 原始均分 ÷ Cn</strong>；按 D 排名。</li>
-            <li><strong>去极值</strong>：计算 An、B 时去掉 65 分以下与 95 分以上。</li>
-            <li>本路径与合分排名（书审 + 面谈）完全隔离，两路快照互不覆盖。</li>
-          </ol>
-        </div>
-      </el-collapse-item>
-    </el-collapse>
+    <el-dialog v-model="ruleDialogVisible" title="评分调整说明（An / B / Cn / D）" width="560px">
+      <div class="rule-content">
+        <ol>
+          <li>评分以 <strong>80 分</strong>为基准。</li>
+          <li>同组别内：小组均分 <strong>An</strong>，全组均分 <strong>B</strong>，系数 <strong>Cn = An ÷ B</strong>，调整分 <strong>D = 原始均分 ÷ Cn</strong>；按 D 排名。</li>
+          <li><strong>去极值</strong>：计算 An、B 时去掉 65 分以下与 95 分以上。</li>
+          <li>本路径与合分排名（书审 + 面谈）完全隔离，两路快照互不覆盖。</li>
+        </ol>
+      </div>
+      <template #footer>
+        <el-button type="primary" @click="ruleDialogVisible = false">知道了</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import FillTableArea from '@/components/FillTableArea.vue'
 import { QuestionFilled } from '@element-plus/icons-vue'
 import { getRankings } from '@/api/shortlist'
 import { useComputeRanking } from '@/composables/useComputeRanking'
@@ -242,8 +248,9 @@ const { computing, statusText: computeStatusText, progress: computeProgress, pro
 )
 const rows = ref([])
 const filterGroupType = ref('')
+const filterRegistrationId = ref('')
 const filterKeyword = ref('')
-const ruleOpen = ref([])
+const ruleDialogVisible = ref(false)
 
 const snapshotTime = computed(() => {
   const times = rows.value.map(r => r.calculatedAt).filter(Boolean)
@@ -255,11 +262,27 @@ const snapshotTime = computed(() => {
 const filteredRows = computed(() => {
   let list = rows.value
   if (filterGroupType.value) list = list.filter(r => r.groupType === filterGroupType.value)
+  if (filterRegistrationId.value.trim()) {
+    const idKw = filterRegistrationId.value.trim()
+    list = list.filter(r => String(r.registrationId ?? '').includes(idKw))
+  }
   if (filterKeyword.value.trim()) {
     const kw = filterKeyword.value.trim().toLowerCase()
     list = list.filter(r => (r.projectName || '').toLowerCase().includes(kw))
   }
   return list
+})
+
+const currentPage = ref(1)
+const pageSize = ref(20)
+const pageSizes = [10, 20, 50, 100]
+const pagedRows = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return filteredRows.value.slice(start, start + pageSize.value)
+})
+watch(filteredRows, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / pageSize.value) || 1)
+  if (currentPage.value > maxPage) currentPage.value = maxPage
 })
 
 async function loadData() {
@@ -274,6 +297,7 @@ async function loadData() {
     } else {
       rows.value = []
     }
+    currentPage.value = 1
   } catch (e) {
     console.error(e)
     ElMessage.error('加载失败')
@@ -291,10 +315,15 @@ function handleCompute() {
   })
 }
 
-function applyFilter() { loadData() }
+function applyFilter() {
+  currentPage.value = 1
+  loadData()
+}
 function resetFilter() {
   filterGroupType.value = ''
+  filterRegistrationId.value = ''
   filterKeyword.value = ''
+  currentPage.value = 1
   loadData()
 }
 
@@ -328,11 +357,23 @@ onMounted(loadData)
 .interview-only-ranking { display: flex; flex-direction: column; gap: 12px; }
 .card-header { display: flex; align-items: center; justify-content: space-between; }
 .card-title { font-size: 15px; font-weight: 600; }
-.action-row { display: flex; align-items: center; }
-.filter-card { padding: 0; }
-.filter-card :deep(.el-card__body) { padding: 12px 16px; }
+.toolbar-card :deep(.el-card__body) { padding: 12px 16px; }
+.toolbar-form { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; }
+.toolbar-form :deep(.el-form-item) { margin-bottom: 0; margin-right: 16px; }
+.toolbar-progress { display: flex; align-items: center; gap: 8px; }
+.toolbar-snapshot :deep(.el-form-item__content) { line-height: 32px; }
+.rule-content { line-height: 1.8; color: #606266; padding: 0 4px; }
+.rule-content ol { margin: 0; padding-left: 20px; }
 .score-cell { display: flex; flex-direction: column; gap: 4px; }
 .score-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; }
 .score-label { color: #909399; font-size: 11px; white-space: nowrap; }
 .score-val { font-weight: 600; }
+.list-footer {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
 </style>

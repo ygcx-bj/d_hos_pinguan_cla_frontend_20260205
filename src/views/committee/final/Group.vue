@@ -206,7 +206,7 @@ const selectedReviewerName = computed(() => {
 const loadReviewers = async () => {
   loadingReviewers.value = true
   try {
-    const res = await getReviewers({ competitionId: competitionId.value })
+    const res = await getReviewers({ competitionId: competitionId.value, enabled: true })
     reviewers.value = res.success ? (Array.isArray(res.data) ? res.data : []) : []
   } catch {
     ElMessage.error('加载评委失败')

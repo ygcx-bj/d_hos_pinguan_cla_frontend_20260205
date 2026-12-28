@@ -1,6 +1,6 @@
 <template>
-  <div class="reviewers-container">
-    <el-card>
+  <div class="page-fill reviewers-container">
+    <el-card class="page-fill-card">
       <template #header>
         <div style="display: flex; justify-content: space-between; align-items: center">
           <span style="font-weight: 600">评审专家管理</span>
@@ -12,7 +12,21 @@
       </template>
 
       <!-- 筛选条件 -->
-      <el-form :model="filters" :inline="true" style="margin-bottom: 20px">
+      <div class="page-fill-toolbar">
+      <el-form :model="filters" :inline="true" style="margin-bottom: 0">
+        <el-form-item label="赛事">
+          <el-select v-model="exportCompetitionId" placeholder="请选择赛事" clearable filterable style="width: 260px">
+            <el-option
+              v-for="comp in competitions"
+              :key="comp.id"
+              :label="comp.name"
+              :value="comp.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="专家姓名">
+          <el-input v-model="filters.name" placeholder="请输入专家姓名" clearable style="width: 160px" @keyup.enter="loadData" />
+        </el-form-item>
         <el-form-item label="机构">
           <el-select
             v-model="filters.institutionId"
@@ -38,11 +52,29 @@
         <el-form-item>
           <el-button type="primary" @click="loadData">查询</el-button>
           <el-button @click="resetFilters">重置</el-button>
-          <el-button type="success" plain :loading="exporting" :disabled="reviewers.length === 0" @click="exportExcel">
-            导出 Excel
+          <el-button
+            type="success"
+            plain
+            :loading="exportingStage === 'BOOK'"
+            :disabled="exporting"
+            @click="exportExcel('BOOK')"
+          >
+            导出书审专家
+          </el-button>
+          <el-button
+            type="success"
+            plain
+            :loading="exportingStage === 'INTERVIEW'"
+            :disabled="exporting"
+            @click="exportExcel('INTERVIEW')"
+          >
+            导出面谈专家
+          </el-button>
+          <el-button type="success" plain :loading="exportingStage === 'ALL'" :disabled="exporting" @click="exportExcel()">
+            导出全部专家
           </el-button>
           <el-button type="warning" plain :loading="downloadingIdCards" @click="downloadIdCards">
-            下载身份证照片
+            {{ selectedReviewers.length > 0 ? `下载已选身份证（${selectedReviewers.length}）` : '下载身份证照片' }}
           </el-button>
           <el-button
             type="danger"
@@ -55,9 +87,19 @@
           </el-button>
         </el-form-item>
       </el-form>
+      </div>
 
       <!-- 评委列表 -->
-      <el-table :data="reviewers" border stripe v-loading="loading" @selection-change="handleSelectionChange">
+      <FillTableArea v-slot="{ height }">
+      <el-table
+        :data="pagedReviewers"
+        border
+        stripe
+        :height="height"
+        style="width: 100%"
+        v-loading="loading"
+        @selection-change="handleSelectionChange"
+      >
         <el-table-column type="selection" width="46" align="center" />
         <el-table-column prop="id" label="ID" width="80" align="center" />
         <el-table-column prop="phone" label="手机号" width="130" align="center" />
@@ -96,10 +138,19 @@
           </template>
         </el-table-column>
       </el-table>
+      </FillTableArea>
 
-      <!-- 统计信息 -->
-      <div style="margin-top: 20px; color: #666; font-size: 14px">
-        共 {{ reviewers.length }} 位评审专家
+      <div class="page-fill-footer list-footer">
+        <span class="list-total">共 {{ reviewers.length }} 位评审专家</span>
+        <el-pagination
+          v-if="reviewers.length > 0"
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          :total="reviewers.length"
+          :page-sizes="pageSizes"
+          :background="true"
+          layout="total, sizes, prev, pager, next, jumper"
+        />
       </div>
     </el-card>
 
@@ -107,7 +158,7 @@
     <el-dialog
       :title="dialogTitle"
       v-model="dialogVisible"
-      width="600px"
+      :width="isEdit ? '720px' : '600px'"
       @close="resetForm"
     >
       <el-form :model="form" :rules="rules" ref="formRef" label-width="120px">
@@ -147,6 +198,60 @@
             maxlength="500"
           />
         </el-form-item>
+
+        <template v-if="isEdit">
+          <el-divider content-position="left">身份证材料</el-divider>
+          <el-form-item label="身份证正面">
+            <div class="id-card-upload-row">
+              <div class="id-card-preview" @click="triggerEditIdCardInput('FRONT')">
+                <img v-if="editIdCardFrontBlobUrl" :src="editIdCardFrontBlobUrl" alt="身份证正面" />
+                <div v-else-if="editIdCardFrontUrl" class="id-card-placeholder">图片加载中…</div>
+                <div v-else class="id-card-placeholder">
+                  <el-icon :size="24"><Plus /></el-icon>
+                  <span>上传正面</span>
+                </div>
+                <div v-if="uploadingEditFront" class="id-card-uploading">上传中…</div>
+              </div>
+              <div class="id-card-upload-tip">
+                <div>点击图片区域选择文件</div>
+                <div>支持 jpg / png，建议小于 5MB</div>
+                <el-tag v-if="editIdCardFrontUrl" type="success" size="small" style="margin-top:4px">已上传</el-tag>
+              </div>
+              <input
+                ref="editFrontFileInput"
+                type="file"
+                accept="image/*"
+                style="display:none"
+                @change="(e) => handleEditIdCardUpload('FRONT', e)"
+              />
+            </div>
+          </el-form-item>
+          <el-form-item label="身份证反面">
+            <div class="id-card-upload-row">
+              <div class="id-card-preview" @click="triggerEditIdCardInput('BACK')">
+                <img v-if="editIdCardBackBlobUrl" :src="editIdCardBackBlobUrl" alt="身份证反面" />
+                <div v-else-if="editIdCardBackUrl" class="id-card-placeholder">图片加载中…</div>
+                <div v-else class="id-card-placeholder">
+                  <el-icon :size="24"><Plus /></el-icon>
+                  <span>上传反面</span>
+                </div>
+                <div v-if="uploadingEditBack" class="id-card-uploading">上传中…</div>
+              </div>
+              <div class="id-card-upload-tip">
+                <div>点击图片区域选择文件</div>
+                <div>支持 jpg / png，建议小于 5MB</div>
+                <el-tag v-if="editIdCardBackUrl" type="success" size="small" style="margin-top:4px">已上传</el-tag>
+              </div>
+              <input
+                ref="editBackFileInput"
+                type="file"
+                accept="image/*"
+                style="display:none"
+                @change="(e) => handleEditIdCardUpload('BACK', e)"
+              />
+            </div>
+          </el-form-item>
+        </template>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -281,10 +386,18 @@
 import { ref, reactive, onMounted, watch, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
-import { getReviewers, createReviewer, updateReviewer, deleteReviewer, exportReviewers, downloadReviewerIdCards } from '@/api/review'
+import FillTableArea from '@/components/FillTableArea.vue'
+import { getReviewers, createReviewer, updateReviewer, deleteReviewer, exportReviewers, exportReviewerStageIdCards, downloadReviewerIdCards } from '@/api/review'
 import { setReviewerEnabled, batchDisableReviewers } from '@/api/admin'
 import { autocomplete, searchInstitutions } from '@/api/institution'
-import { getReviewerProfile, updateReviewerProfile, adminChangeReviewerInstitution, adminGetReviewerInstitutionHistory } from '@/api/reviewerProfile'
+import {
+  getReviewerProfile,
+  updateReviewerProfile,
+  uploadReviewerIdCard,
+  getReviewerIdCardStream,
+  adminChangeReviewerInstitution,
+  adminGetReviewerInstitutionHistory
+} from '@/api/reviewerProfile'
 import {
   mapReviewerProfileToForm,
   mapFormToReviewerProfilePayload,
@@ -293,7 +406,8 @@ import {
   GENDER_LABEL,
   hasReviewerMultiSelectExtension,
 } from '@/utils/reviewerProfile'
-import { getCurrentCompetitionIdSync } from '@/utils/competition'
+import { getCompetitions } from '@/api/competition'
+import { getCurrentCompetitionId, getCurrentCompetitionIdSync } from '@/utils/competition'
 import dayjs from 'dayjs'
 
 // ── 枚举（与 Profile.vue 保持一致） ─────────────────────────────────
@@ -359,8 +473,28 @@ const dialogTitle = ref('新增评委')
 const isEdit = ref(false)
 const currentId = ref(null)
 const formRef = ref(null)
+const editFrontFileInput = ref(null)
+const editBackFileInput = ref(null)
+
+const editIdCardFrontUrl = ref('')
+const editIdCardBackUrl = ref('')
+const editIdCardFrontBlobUrl = ref('')
+const editIdCardBackBlobUrl = ref('')
+const uploadingEditFront = ref(false)
+const uploadingEditBack = ref(false)
 
 const reviewers = ref([])
+const currentPage = ref(1)
+const pageSize = ref(20)
+const pageSizes = [10, 20, 50, 100]
+const pagedReviewers = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return reviewers.value.slice(start, start + pageSize.value)
+})
+watch(reviewers, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / pageSize.value) || 1)
+  if (currentPage.value > maxPage) currentPage.value = maxPage
+})
 
 // 筛选栏机构远程搜索
 const filterInstOptions = ref([])
@@ -371,9 +505,13 @@ const formInstOptions = ref([])
 const formInstLoading = ref(false)
 
 const filters = reactive({
+  name: '',
   institutionId: null,
   expertBackground: ''
 })
+
+const competitions = ref([])
+const exportCompetitionId = ref(null)
 
 const form = reactive({
   phone: '',
@@ -439,6 +577,7 @@ const loadData = async () => {
   loading.value = true
   try {
     const params = {}
+    if (filters.name?.trim()) params.name = filters.name.trim()
     if (filters.institutionId) params.institutionId = filters.institutionId
     if (filters.expertBackground) params.expertBackground = filters.expertBackground
 
@@ -452,6 +591,7 @@ const loadData = async () => {
       } else {
         reviewers.value = []
       }
+      currentPage.value = 1
       ElMessage.success('加载成功')
     }
   } catch (error) {
@@ -464,6 +604,7 @@ const loadData = async () => {
 
 // 重置筛选条件
 const resetFilters = () => {
+  filters.name = ''
   filters.institutionId = null
   filters.expertBackground = ''
   loadData()
@@ -474,6 +615,82 @@ const handleAdd = () => {
   isEdit.value = false
   dialogTitle.value = '新增评委'
   dialogVisible.value = true
+}
+
+function clearEditIdCardBlobs() {
+  if (editIdCardFrontBlobUrl.value) URL.revokeObjectURL(editIdCardFrontBlobUrl.value)
+  if (editIdCardBackBlobUrl.value) URL.revokeObjectURL(editIdCardBackBlobUrl.value)
+  editIdCardFrontBlobUrl.value = ''
+  editIdCardBackBlobUrl.value = ''
+  editIdCardFrontUrl.value = ''
+  editIdCardBackUrl.value = ''
+}
+
+async function loadEditIdCardImage(id, side) {
+  try {
+    const blob = await getReviewerIdCardStream(id, side)
+    const url = URL.createObjectURL(new Blob([blob], { type: 'image/jpeg' }))
+    if (side === 'FRONT') {
+      if (editIdCardFrontBlobUrl.value) URL.revokeObjectURL(editIdCardFrontBlobUrl.value)
+      editIdCardFrontBlobUrl.value = url
+    } else {
+      if (editIdCardBackBlobUrl.value) URL.revokeObjectURL(editIdCardBackBlobUrl.value)
+      editIdCardBackBlobUrl.value = url
+    }
+  } catch (_) {
+    // 未上传时忽略
+  }
+}
+
+async function loadEditIdCardProfile(id) {
+  clearEditIdCardBlobs()
+  try {
+    const res = await getReviewerProfile(id)
+    if (res.success && res.data) {
+      editIdCardFrontUrl.value = res.data.idCardFrontUrl || ''
+      editIdCardBackUrl.value = res.data.idCardBackUrl || ''
+      if (editIdCardFrontUrl.value) await loadEditIdCardImage(id, 'FRONT')
+      if (editIdCardBackUrl.value) await loadEditIdCardImage(id, 'BACK')
+    }
+  } catch (e) {
+    console.warn('加载身份证材料失败:', e)
+  }
+}
+
+function triggerEditIdCardInput(side) {
+  if (side === 'FRONT') editFrontFileInput.value?.click()
+  else editBackFileInput.value?.click()
+}
+
+async function handleEditIdCardUpload(side, event) {
+  const file = event.target.files?.[0]
+  if (!file || !currentId.value) return
+  if (!file.type.startsWith('image/')) {
+    ElMessage.warning('请选择图片文件')
+    return
+  }
+  if (side === 'FRONT') uploadingEditFront.value = true
+  else uploadingEditBack.value = true
+  try {
+    const res = await uploadReviewerIdCard(currentId.value, side, file)
+    if (res.success && res.data) {
+      if (side === 'FRONT') {
+        editIdCardFrontUrl.value = res.data.idCardFrontUrl || ''
+      } else {
+        editIdCardBackUrl.value = res.data.idCardBackUrl || ''
+      }
+      await loadEditIdCardImage(currentId.value, side)
+      ElMessage.success('上传成功')
+    } else {
+      ElMessage.error(res.message || '上传失败')
+    }
+  } catch (e) {
+    ElMessage.error(e?.response?.data?.message || e?.message || '上传失败')
+  } finally {
+    if (side === 'FRONT') uploadingEditFront.value = false
+    else uploadingEditBack.value = false
+    event.target.value = ''
+  }
 }
 
 // 编辑评委
@@ -494,6 +711,7 @@ const handleEdit = (row) => {
   }
 
   dialogVisible.value = true
+  loadEditIdCardProfile(row.id)
 }
 
 // 删除评委
@@ -523,7 +741,7 @@ const handleDelete = async (row) => {
 }
 
 const handleToggleEnabled = async (row) => {
-  const toEnable = !row.enabled
+  const toEnable = row.enabled === false
   const label = toEnable ? '启用' : '禁用'
   try {
     await ElMessageBox.confirm(
@@ -616,7 +834,10 @@ const resetForm = () => {
   form.title = ''
   form.institutionId = null
   form.expertBackground = ''
-  
+  clearEditIdCardBlobs()
+  uploadingEditFront.value = false
+  uploadingEditBack.value = false
+
   if (formRef.value) {
     formRef.value.resetFields()
   }
@@ -811,58 +1032,142 @@ watch(drawerTab, (tab) => {
 })
 
 // ── 导出 / 下载 ──────────────────────────────────────────────────────
-const exporting = ref(false)
+const exportingStage = ref('')
+const exporting = computed(() => !!exportingStage.value)
 const downloadingIdCards = ref(false)
 
+const saveIdCardZip = async (blob, prefix) => {
+  const errMsg = await parseBlobError(blob)
+  if (errMsg) {
+    ElMessage.error(errMsg)
+    return
+  }
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `${prefix}_${dayjs().format('YYYYMMDD')}.zip`
+  a.click()
+  URL.revokeObjectURL(url)
+  ElMessage.success('下载成功')
+}
+
 const downloadIdCards = async () => {
+  const ids = selectedReviewers.value.map(r => r.id)
+  const selected = ids.length > 0
   downloadingIdCards.value = true
-  ElMessage.info('正在打包身份证照片，请稍候…')
+  ElMessage.info(selected ? `正在打包 ${ids.length} 位专家的身份证照片…` : '正在打包全部身份证照片，请稍候…')
   try {
-    const blob = await downloadReviewerIdCards()
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `身份证照片_${dayjs().format('YYYYMMDD')}.zip`
-    a.click()
-    URL.revokeObjectURL(url)
-    ElMessage.success('下载成功')
+    const blob = await downloadReviewerIdCards(selected ? ids : undefined)
+    await saveIdCardZip(blob, selected ? '身份证照片_已选' : '身份证照片')
   } catch (e) {
     console.error('下载失败:', e)
-    ElMessage.error('下载失败')
+    let msg = e?.response?.data?.message || e?.message || '下载失败'
+    if (e?.response?.data instanceof Blob) {
+      msg = (await parseBlobError(e.response.data)) || msg
+    }
+    ElMessage.error(msg)
   } finally {
     downloadingIdCards.value = false
   }
 }
 
-const exportExcel = async () => {
-  exporting.value = true
+const parseBlobError = async (blob) => {
+  if (!blob || blob.type === 'application/json' || (blob.type && blob.type.includes('json'))) {
+    try {
+      const text = await blob.text()
+      const json = JSON.parse(text)
+      return json.message || json.error || '导出失败'
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
+const downloadBlobFile = (blob, filename) => {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+const exportExcel = async (stage) => {
+  const byStage = stage === 'BOOK' || stage === 'INTERVIEW'
+  if (byStage && !exportCompetitionId.value) {
+    ElMessage.warning('请先选择赛事')
+    return
+  }
+  exportingStage.value = byStage ? stage : 'ALL'
   try {
-    const competitionId = getCurrentCompetitionIdSync()
-    const blob = await exportReviewers(competitionId)
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `评审专家_${dayjs().format('YYYYMMDD_HHmm')}.xlsx`
-    a.click()
-    URL.revokeObjectURL(url)
+    const competitionId = byStage ? exportCompetitionId.value : getCurrentCompetitionIdSync()
+    const prefix = stage === 'BOOK' ? '书审专家' : stage === 'INTERVIEW' ? '面谈专家' : '评审专家'
+    const timestamp = dayjs().format('YYYYMMDD_HHmm')
+
+    const blob = await exportReviewers(competitionId, byStage ? stage : undefined)
+    const errMsg = await parseBlobError(blob)
+    if (errMsg) {
+      ElMessage.error(errMsg)
+      return
+    }
+    downloadBlobFile(blob, `${prefix}基本信息_${timestamp}.xlsx`)
+
+    if (byStage) {
+      try {
+        const zipBlob = await exportReviewerStageIdCards(competitionId, stage)
+        const zipErr = await parseBlobError(zipBlob)
+        if (zipErr) {
+          ElMessage.warning(`基本信息 Excel 已导出；${zipErr}`)
+          return
+        }
+        downloadBlobFile(zipBlob, `${prefix}身份证_${timestamp}.zip`)
+        ElMessage.success('已导出基本信息 Excel 与身份证 ZIP')
+      } catch (zipError) {
+        console.error('身份证 ZIP 导出失败:', zipError)
+        let zipMsg = zipError?.response?.data?.message || zipError?.message || '身份证 ZIP 导出失败'
+        if (zipError?.response?.data instanceof Blob) {
+          zipMsg = (await parseBlobError(zipError.response.data)) || zipMsg
+        }
+        ElMessage.warning(`基本信息 Excel 已导出；${zipMsg}`)
+      }
+      return
+    }
+
     ElMessage.success('导出成功')
   } catch (e) {
     console.error('导出失败:', e)
-    ElMessage.error('导出失败')
+    let msg = e?.response?.data?.message || e?.message || '导出失败'
+    if (e?.response?.data instanceof Blob) {
+      msg = (await parseBlobError(e.response.data)) || msg
+    }
+    ElMessage.error(msg)
   } finally {
-    exporting.value = false
+    exportingStage.value = ''
+  }
+}
+
+const loadCompetitions = async () => {
+  try {
+    const res = await getCompetitions()
+    if (res.success) {
+      competitions.value = res.data || []
+    }
+    const currentId = await getCurrentCompetitionId()
+    exportCompetitionId.value = currentId || competitions.value[0]?.id || null
+  } catch (e) {
+    console.error('加载赛事失败:', e)
   }
 }
 
 onMounted(() => {
+  loadCompetitions()
   loadData()
 })
 </script>
 
 <style scoped lang="scss">
 .reviewers-container {
-  padding: 20px;
-  
   :deep(.el-card__header) {
     padding: 16px 20px;
     border-bottom: 1px solid #ebeef5;
@@ -871,6 +1176,20 @@ onMounted(() => {
   :deep(.el-card__body) {
     padding: 20px;
   }
+}
+
+.list-footer {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.list-total {
+  color: #666;
+  font-size: 14px;
 }
 
 .profile-readonly-section {
@@ -892,5 +1211,64 @@ onMounted(() => {
   font-size: 12px;
   color: #909399;
   margin-left: 4px;
+}
+
+.id-card-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.id-card-upload-tip {
+  font-size: 12px;
+  color: #909399;
+  line-height: 1.8;
+}
+
+.id-card-preview {
+  position: relative;
+  width: 160px;
+  height: 100px;
+  border: 1px dashed #dcdfe6;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  background: #fafafa;
+  transition: border-color 0.2s;
+  flex-shrink: 0;
+
+  &:hover {
+    border-color: #409eff;
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+}
+
+.id-card-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #c0c4cc;
+  font-size: 12px;
+}
+
+.id-card-uploading {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 </style>

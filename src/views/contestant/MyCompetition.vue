@@ -149,22 +149,25 @@
               </div>
             </el-card>
             
-            <el-divider content-position="left">项目参与人员</el-divider>
-            <el-table :data="participants" border>
+            <el-divider content-position="left">圈长</el-divider>
+            <el-table :data="leaders" border>
               <el-table-column prop="name" label="姓名" />
-              <el-table-column prop="role" label="角色">
-                <template #default="{ row }">
-                  {{ getMemberRoleLabel(row.role) }}
-                </template>
-              </el-table-column>
               <el-table-column prop="title" label="职称" />
               <el-table-column prop="department" label="科室" />
             </el-table>
-            
+
             <el-divider content-position="left">辅导员</el-divider>
             <el-table :data="mentors" border>
               <el-table-column prop="name" label="姓名" />
               <el-table-column prop="title" label="职称" />
+            </el-table>
+
+            <el-divider content-position="left">参与人员</el-divider>
+            <el-table :data="participants" border>
+              <el-table-column prop="sortOrder" label="排序" width="80" />
+              <el-table-column prop="name" label="姓名" />
+              <el-table-column prop="title" label="职称" />
+              <el-table-column prop="department" label="科室" />
             </el-table>
             
             <div v-if="registration.materials && registration.materials.length > 0" style="margin-top: 20px">
@@ -300,12 +303,17 @@ const institutionInfo = reactive({
   level: ''    // 机构等级
 })
 
-const participants = computed(() => {
-  return registration.members?.filter(m => m.role === 'PARTICIPANT') || []
+const leaders = computed(() => {
+  return registration.members?.filter(m => m.role === 'LEADER') || []
 })
 
 const mentors = computed(() => {
   return registration.members?.filter(m => m.role === 'MENTOR') || []
+})
+
+const participants = computed(() => {
+  const list = registration.members?.filter(m => m.role === 'PARTICIPANT') || []
+  return [...list].sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999))
 })
 
 const finalReview = ref(null)
@@ -483,6 +491,8 @@ const getMaterialTypeLabel = (type) => {
   const map = {
     REGISTRATION_FORM_DOC: '报名表 Word',
     REGISTRATION_FORM_PDF: '报名表 PDF',
+    REPORT_DOC: '成果报告书 Word',
+    REPORT_PDF: '成果报告书 PDF',
     REPORT: '成果报告书',
     EVIDENCE: '佐证材料',
     PAYMENT_PROOF: '缴费凭证'

@@ -193,51 +193,21 @@
       </template>
     </el-dialog>
 
-    <!-- 现场竞赛通知（所有参赛者可见） -->
-    <el-card style="margin-top: 20px;">
+    <el-card v-if="selectedCompetitionId" style="margin-top: 20px;">
       <template #header>
-        <span style="font-size:16px; font-weight:600;">现场竞赛通知</span>
+        <span style="font-size:16px; font-weight:600;">通知</span>
       </template>
-      <div class="notice-file-links">
-        <el-link
-          underline="never"
-          style="color: #67b3e8;"
-          @click="openNoticeFile({ name: '关于举办2026年浙江省医院品管大赛现场竞赛的通知', url: `${base}competition_notice.pdf` })"
-        >
-          📄 关于举办2026年浙江省医院品管大赛现场竞赛的通知
-        </el-link>
-        <el-link
-          underline="never"
-          style="color: #67b3e8;"
-          @click="openNoticeFile({ name: '2026年浙江省医院品管大赛现场汇报注意事项和排程', url: `${base}presentation_schedule.pdf` })"
-        >
-          📄 2026年浙江省医院品管大赛现场汇报注意事项和排程
-        </el-link>
-        <el-link
-          underline="never"
-          style="color: #67b3e8;"
-          @click="openNoticeFile({ name: '关于公布2026年浙江省医院品管大赛获奖名单的通知', url: `${base}award_notice.pdf` })"
-        >
-          📄 关于公布2026年浙江省医院品管大赛获奖名单的通知
-        </el-link>
-      </div>
-    </el-card>
-
-    <!-- 面谈通知文件区（仅进阶组可见） -->
-    <el-card v-if="hasAdvancedGroup" style="margin-top: 20px;">
-      <template #header>
-        <span style="font-size:16px; font-weight:600;">面谈通知文件</span>
-      </template>
-      <div class="notice-file-links">
+      <div v-loading="noticeLoading" class="notice-file-links">
         <el-link
           v-for="file in noticeFiles"
-          :key="file.url"
+          :key="file.id"
           underline="never"
           style="color: #67b3e8;"
           @click="openNoticeFile(file)"
         >
-          📄 {{ file.name }}
+          {{ noticeFileIcon(file.fileName) }} {{ file.title }}
         </el-link>
+        <el-empty v-if="!noticeLoading && noticeFiles.length === 0" description="该赛事暂无通知文件" />
       </div>
     </el-card>
 
@@ -266,7 +236,8 @@ import {
   uploadRegistrationMaterial,
   getRegistrationCountByInstitution
 } from '@/api/registration'
-import { getCompetitions } from '@/api/competition'
+import { getCompetitions, getCompetitionNoticeFiles, downloadCompetitionNoticeFile } from '@/api/competition'
+import { canPreviewNoticeFile, noticeFileIcon } from '@/utils/noticeFile'
 import { downloadMaterial } from '@/api/material'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
 import { displayProjectCode, contestantRegistrationPath } from '@/utils/registrationDisplay'
@@ -400,7 +371,10 @@ const loadRegistrations = async () => {
   if (!selectedCompetitionId.value) return
   loading.value = true
   try {
-    const res = await getMyRegistrations({ competitionId: selectedCompetitionId.value })
+    const [res] = await Promise.all([
+      getMyRegistrations({ competitionId: selectedCompetitionId.value }),
+      loadNoticeFiles()
+    ])
     if (res.success) {
       registrations.value = res.data || []
       loadAllProofs()
@@ -554,24 +528,51 @@ const previewFileName = ref('')
 const previewFileUrl = ref(null)
 const previewShowDownload = ref(false)
 
-// 面谈通知静态文件（仅进阶组可见）
-const hasAdvancedGroup = computed(() =>
-  registrations.value.some(r => r.groupType === 'ADVANCED')
-)
+const noticeFiles = ref([])
+const noticeLoading = ref(false)
 
-const base = import.meta.env.BASE_URL
-const noticeFiles = [
-  { name: '关于组织2026年浙江省医院品管大赛进阶组项目面谈的函', url: `${base}interview_notice.pdf` },
-  { name: '附件1.2026年浙江省医院品管大赛面谈须知', url: `${base}interview_guide.pdf` },
-  { name: '附件2.2026年浙江省医院品管大赛进阶组面谈排程', url: `${base}interview_schedule.pdf` }
-]
+const loadNoticeFiles = async () => {
+  if (!selectedCompetitionId.value) {
+    noticeFiles.value = []
+    return
+  }
+  noticeLoading.value = true
+  try {
+    const res = await getCompetitionNoticeFiles(selectedCompetitionId.value)
+    noticeFiles.value = res.success ? (res.data || []) : []
+  } catch (error) {
+    console.error('加载通知文件失败:', error)
+    noticeFiles.value = []
+  } finally {
+    noticeLoading.value = false
+  }
+}
 
-const openNoticeFile = (file) => {
-  previewMaterialId.value = null
-  previewFileUrl.value = file.url
-  previewFileName.value = file.name + '.pdf'
-  previewShowDownload.value = true
-  filePreviewVisible.value = true
+const openNoticeFile = async (file) => {
+  try {
+    const blob = await downloadCompetitionNoticeFile(
+      selectedCompetitionId.value,
+      file.id,
+      canPreviewNoticeFile(file.fileName)
+    )
+    const url = URL.createObjectURL(blob)
+    previewMaterialId.value = null
+    if (canPreviewNoticeFile(file.fileName)) {
+      previewFileUrl.value = url
+      previewFileName.value = file.fileName || file.title
+      previewShowDownload.value = true
+      filePreviewVisible.value = true
+      return
+    }
+    const a = document.createElement('a')
+    a.href = url
+    a.download = file.fileName || file.title
+    a.click()
+    URL.revokeObjectURL(url)
+  } catch (error) {
+    console.error('打开通知文件失败:', error)
+    ElMessage.error('打开文件失败')
+  }
 }
 
 const canPreview = (fileName) => {

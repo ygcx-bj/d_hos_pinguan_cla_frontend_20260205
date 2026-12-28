@@ -55,6 +55,32 @@ export function filterRegistrations(params) {
   })
 }
 
+/** 批量导出项目摘要 Excel；ids 为空则导出该赛事全部正式报名 */
+export function exportRegistrationSummaries(competitionId, ids) {
+  const params = { competitionId }
+  if (ids?.length) params.ids = ids.join(',')
+  return request({
+    url: '/admin/registrations/export/summaries',
+    method: 'get',
+    params,
+    responseType: 'blob',
+    timeout: 120000
+  })
+}
+
+/** 批量导出活动信息 Excel；ids 为空则导出该赛事全部正式报名 */
+export function exportRegistrationActivityDetails(competitionId, ids) {
+  const params = { competitionId }
+  if (ids?.length) params.ids = ids.join(',')
+  return request({
+    url: '/admin/registrations/export/activity-details',
+    method: 'get',
+    params,
+    responseType: 'blob',
+    timeout: 120000
+  })
+}
+
 /**
  * 获取决赛分组
  */

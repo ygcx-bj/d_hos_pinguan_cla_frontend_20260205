@@ -1,0 +1,102 @@
+/* 医疗信息系统 UI 设计规范 V1.1 — 设计令牌 */
+:root {
+  --color-primary: #1a5276;
+  --color-accent: #3498db;
+  --color-hover: #2980b9;
+  --color-primary-light: #ebf5fb;
+
+  --color-success: #27ae60;
+  --color-warning: #f39c12;
+  --color-danger: #e74c3c;
+  --color-info: #2e86c1;
+
+  --color-text-primary: #2c3e50;
+  --color-text-secondary: #7f8c8d;
+  --color-text-disabled: #bdc3c7;
+
+  --color-bg-page: #f5f7fa;
+  --color-bg-card: #ffffff;
+  --color-border: #e8e8e8;
+  --color-border-input: #dcdfe6;
+  --color-border-focus: #3498db;
+
+  --font-sans: "Microsoft YaHei", "微软雅黑", Arial, sans-serif;
+  --font-mono: Consolas, "Courier New", monospace;
+
+  --font-h1: 20px;
+  --font-h2: 16px;
+  --font-h3: 14px;
+  --font-body: 14px;
+  --font-small: 12px;
+  --font-xs: 11px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --radius-input: 4px;
+  --radius-button: 6px;
+  --radius-card: 8px;
+  --radius-dialog: 12px;
+
+  --shadow-1: 0 2px 8px rgba(0, 0, 0, 0.08);
+  --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.1);
+  --shadow-3: 0 8px 24px rgba(0, 0, 0, 0.15);
+
+  --header-height: 56px;
+  --sidebar-width: 220px;
+  --sidebar-collapsed: 64px;
+  --content-max: 1200px;
+
+  /* Element Plus 映射 */
+  --el-color-primary: var(--color-primary);
+  --el-color-primary-light-3: #4a7a99;
+  --el-color-primary-light-5: #7da0b6;
+  --el-color-primary-light-7: #b0c6d3;
+  --el-color-primary-light-8: #c9d8e2;
+  --el-color-primary-light-9: var(--color-primary-light);
+  --el-color-primary-dark-2: #154463;
+
+  --el-color-success: var(--color-success);
+  --el-color-warning: var(--color-warning);
+  --el-color-danger: var(--color-danger);
+  --el-color-info: var(--color-info);
+
+  --el-text-color-primary: var(--color-text-primary);
+  --el-text-color-regular: var(--color-text-primary);
+  --el-text-color-secondary: var(--color-text-secondary);
+  --el-text-color-placeholder: var(--color-text-secondary);
+  --el-text-color-disabled: var(--color-text-disabled);
+
+  --el-bg-color: var(--color-bg-card);
+  --el-bg-color-page: var(--color-bg-page);
+  --el-border-color: var(--color-border);
+  --el-border-color-light: var(--color-border);
+  --el-border-color-lighter: #f0f0f0;
+  --el-border-color-extra-light: #f5f5f5;
+  --el-border-color-hover: var(--color-accent);
+
+  --el-fill-color-light: var(--color-primary-light);
+  --el-fill-color-blank: var(--color-bg-card);
+
+  --el-font-family: var(--font-sans);
+  --el-font-size-base: var(--font-body);
+  --el-font-size-small: var(--font-small);
+
+  --el-border-radius-base: var(--radius-button);
+  --el-border-radius-small: var(--radius-input);
+  --el-border-radius-round: 20px;
+
+  --el-component-size: 36px;
+  --el-component-size-small: 28px;
+  --el-component-size-large: 40px;
+
+  --el-box-shadow: var(--shadow-1);
+  --el-box-shadow-light: var(--shadow-1);
+  --el-box-shadow-lighter: 0 1px 4px rgba(0, 0, 0, 0.06);
+  --el-box-shadow-dark: var(--shadow-3);
+}

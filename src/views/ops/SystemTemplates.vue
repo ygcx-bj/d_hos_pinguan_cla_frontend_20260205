@@ -1,6 +1,6 @@
 <template>
-  <div class="system-templates-page">
-    <el-card>
+  <div class="page-fill system-templates-page">
+    <el-card class="page-fill-card">
       <template #header>
         <div class="card-header">
           <span>系统模版管理</span>
@@ -10,6 +10,7 @@
         </div>
       </template>
       
+      <div class="page-fill-toolbar">
       <!-- 当前有效模版 -->
       <el-alert
         title="当前有效模版"
@@ -34,9 +35,11 @@
           <p>暂无有效模版</p>
         </div>
       </el-alert>
-      
+      </div>
+
+      <FillTableArea v-slot="{ height }">
       <!-- 所有模版列表 -->
-      <el-table :data="allTemplates" v-loading="loading" border>
+      <el-table :data="allTemplates" v-loading="loading" border :height="height" style="width: 100%">
         <el-table-column prop="id" label="模版ID" width="100" />
         <el-table-column prop="templateType" label="模版类型" min-width="180">
           <template #default="{ row }">
@@ -77,6 +80,7 @@
           </template>
         </el-table-column>
       </el-table>
+      </FillTableArea>
     </el-card>
     
     <!-- 上传模版对话框 -->
@@ -134,6 +138,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import FillTableArea from '@/components/FillTableArea.vue'
 import {
   getAllTemplates,
   getActiveTemplates,
@@ -320,10 +325,6 @@ const deleteTemplate = async (template) => {
 </script>
 
 <style scoped>
-.system-templates-page {
-  padding: 20px;
-}
-
 .card-header {
   display: flex;
   justify-content: space-between;

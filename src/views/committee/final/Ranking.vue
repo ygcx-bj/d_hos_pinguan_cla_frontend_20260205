@@ -1,8 +1,8 @@
 <template>
   <div class="ranking-page">
-    <StageProgress simple />
+    <StageProgress simple class="ranking-toolbar" />
 
-    <el-card v-loading="loading">
+    <el-card v-loading="loading" class="ranking-card">
       <template #header>
         <div class="card-header">
           <span class="title">现场竞赛排名</span>
@@ -39,7 +39,7 @@
         </el-radio-group>
       </div>
 
-      <el-tabs v-if="allRanking.length > 0" v-model="activeDate" type="border-card">
+      <el-tabs v-if="allRanking.length > 0" v-model="activeDate" type="border-card" class="ranking-tabs">
         <el-tab-pane
           v-for="date in dateOptions"
           :key="date"
@@ -58,7 +58,7 @@
                   <span :class="['rank-badge', `rank-${row.rank}`]">{{ row.rank }}</span>
                 </template>
               </el-table-column>
-              <el-table-column prop="registrationCode" label="编号" width="72" align="center" />
+              <el-table-column prop="registrationId" label="项目编号" width="90" align="center" />
               <el-table-column prop="projectName" label="项目名称" min-width="160" show-overflow-tooltip />
               <el-table-column prop="institutionName" label="参赛机构" width="140" show-overflow-tooltip />
               <el-table-column label="类型" width="72" align="center">
@@ -338,7 +338,9 @@ onMounted(async () => {
 
 <style scoped lang="scss">
 .ranking-page {
-  padding: 20px;
+  .ranking-toolbar {
+    margin-bottom: 12px;
+  }
 }
 
 .card-header {
@@ -358,6 +360,19 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.sort-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px 14px;
+
+  .sort-label {
+    font-size: 13px;
+    color: #606266;
+    white-space: nowrap;
+  }
 }
 
 .session-block {
@@ -401,36 +416,23 @@ onMounted(async () => {
     font-weight: 700;
     color: #e6a23c;
   }
+}
 
-  .sort-bar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 4px 14px;
+.formula-text {
+  font-size: 12px;
+  color: #606266;
+  font-family: monospace;
+}
 
-    .sort-label {
-      font-size: 13px;
-      color: #606266;
-      white-space: nowrap;
-    }
-  }
+.text-muted {
+  color: #c0c4cc;
+}
 
-  .formula-text {
-    font-size: 12px;
-    color: #606266;
-    font-family: monospace;
-  }
-
-  .text-muted {
-    color: #c0c4cc;
-  }
-
-  .avg-score {
-    font-size: 17px;
-    font-weight: 700;
-    color: #409eff;
-    line-height: 1;
-  }
+.avg-score {
+  font-size: 17px;
+  font-weight: 700;
+  color: #409eff;
+  line-height: 1;
 }
 
 .note-text {

@@ -22,8 +22,8 @@
           <el-card shadow="hover" @click="goTo('/ops/dictionaries')">
             <div class="menu-card">
               <el-icon :size="48" color="#67C23A"><Document /></el-icon>
-              <h3>字典管理</h3>
-              <p>管理系统字典配置</p>
+              <h3>字典配置</h3>
+              <p>维护业务下拉选项</p>
             </div>
           </el-card>
         </el-col>

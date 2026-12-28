@@ -1,6 +1,6 @@
 <template>
-  <div class="interview-group-page">
-<el-card>
+  <div class="page-fill interview-group-page">
+<el-card class="page-fill-card">
       <template #header>
         <div class="card-header">
           <span>面谈分组（仅进阶组）</span>
@@ -8,7 +8,8 @@
       </template>
       
       <!-- 面谈池视图 -->
-      <div>
+      <div class="page-fill-inner">
+        <div class="page-fill-toolbar">
         <el-form :inline="true" :model="filters" class="filter-form">
           <el-form-item label="医疗机构">
             <el-input
@@ -77,17 +78,15 @@
         >
           暂无进阶组待分组数据
         </el-alert>
-        
-        <!-- 顶部横向滚动条 -->
-        <div class="top-scrollbar-wrapper" ref="topScrollbar" @scroll="syncScroll('top')">
-          <div class="top-scrollbar-content"></div>
         </div>
         
-        <div class="table-container" ref="tableContainer" @scroll="syncScroll('table')">
+        <FillTableArea v-slot="{ height }">
           <el-table
             v-loading="loading"
             :data="poolData"
             border
+            :height="height"
+            style="width: 100%"
             @selection-change="handleSelectionChange"
           >
           <el-table-column type="selection" width="55" />
@@ -138,10 +137,10 @@
             </template>
           </el-table-column>
           </el-table>
-        </div>
+        </FillTableArea>
 
         <!-- 分页器 -->
-        <div v-if="showPagination" class="pagination-container">
+        <div v-if="showPagination" class="page-fill-footer pagination-container">
           <el-pagination
             v-model:current-page="currentPage"
             v-model:page-size="pageSize"
@@ -333,10 +332,10 @@
           </div>
         </el-card>
 
-        <el-divider content-position="left">项目参与人员</el-divider>
-        <el-table 
-          v-if="currentDetail?.members" 
-          :data="currentDetail.members.filter(m => m.role === 'PARTICIPANT')" 
+        <el-divider content-position="left">圈长</el-divider>
+        <el-table
+          v-if="currentDetail?.members?.some(m => m.role === 'LEADER')"
+          :data="currentDetail.members.filter(m => m.role === 'LEADER')"
           border
           max-height="200"
         >
@@ -344,12 +343,12 @@
           <el-table-column prop="title" label="职称" width="120" />
           <el-table-column prop="department" label="科室" />
         </el-table>
-        <el-empty v-else description="暂无参与人员" :image-size="80" />
+        <el-empty v-else description="暂无圈长" :image-size="80" />
 
         <el-divider content-position="left">辅导员</el-divider>
-        <el-table 
-          v-if="currentDetail?.members" 
-          :data="currentDetail.members.filter(m => m.role === 'MENTOR')" 
+        <el-table
+          v-if="currentDetail?.members?.some(m => m.role === 'MENTOR')"
+          :data="currentDetail.members.filter(m => m.role === 'MENTOR')"
           border
           max-height="200"
         >
@@ -358,6 +357,20 @@
           <el-table-column prop="department" label="科室" />
         </el-table>
         <el-empty v-else description="暂无辅导员" :image-size="80" />
+
+        <el-divider content-position="left">参与人员</el-divider>
+        <el-table
+          v-if="currentDetail?.members?.some(m => m.role === 'PARTICIPANT')"
+          :data="sortedParticipants(currentDetail.members)"
+          border
+          max-height="200"
+        >
+          <el-table-column prop="sortOrder" label="排序" width="80" />
+          <el-table-column prop="name" label="姓名" width="120" />
+          <el-table-column prop="title" label="职称" width="120" />
+          <el-table-column prop="department" label="科室" />
+        </el-table>
+        <el-empty v-else description="暂无参与人员" :image-size="80" />
         
         <!-- 材料文件 -->
         <div v-if="currentDetail?.materials && currentDetail.materials.length > 0">
@@ -399,7 +412,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, computed, watch } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { usePagination } from '@/composables/usePagination'
 import { filterRegistrations, batchClassifyRegistrations } from '@/api/admin'
@@ -407,6 +420,7 @@ import { getRegistration } from '@/api/registration'
 import { getDictionaryByType } from '@/api/dictionary'
 import { downloadMaterial } from '@/api/material'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
+import FillTableArea from '@/components/FillTableArea.vue'
 import { getCurrentCompetitionId, getCurrentCompetitionIdSync } from '@/utils/competition'
 import { useCompetitionGroupPrefixes } from '@/composables/useCompetitionGroupPrefixes'
 import dayjs from 'dayjs'
@@ -421,16 +435,11 @@ const {
   extractDataList,
   resetPagination,
   getPaginationParams
-} = usePagination({ defaultPageSize: 50 })
+} = usePagination({ defaultPageSize: 20 })
 
 const loading = ref(false)
 const poolData = ref([])
 const selectedItems = ref([])
-
-// 顶部滚动条相关
-const topScrollbar = ref(null)
-const tableContainer = ref(null)
-let isScrolling = false
 
 const dictionaries = reactive({
   methods: []
@@ -620,11 +629,19 @@ const viewMaterials = async (row) => {
   }
 }
 
+const sortedParticipants = (members) => {
+  return (members || [])
+    .filter(m => m.role === 'PARTICIPANT')
+    .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999))
+}
+
 const getMaterialTypeLabel = (type) => {
   const map = {
     'REGISTRATION_FORM_DOC': '报名表 Word',
     'REGISTRATION_FORM_PDF': '报名表 PDF',
     'REGISTRATION_FORM': '报名表',
+    'REPORT_DOC': '成果报告书 Word',
+    'REPORT_PDF': '成果报告书 PDF',
     'REPORT': '成果报告书',
     'EVIDENCE': '佐证材料',
     'payment_proof': '缴费凭证'
@@ -789,52 +806,6 @@ const autoGroupInterview = async () => {
   }
 }
 
-// 同步滚动函数
-const syncScroll = (source) => {
-  if (isScrolling) return
-  isScrolling = true
-  
-  console.log('滚动事件触发:', source, '滚动位置:', source === 'top' ? topScrollbar.value?.scrollLeft : tableContainer.value?.scrollLeft)
-  
-  if (source === 'top' && topScrollbar.value && tableContainer.value) {
-    const targetScroll = topScrollbar.value.scrollLeft
-    const tableBody = tableContainer.value.querySelector('.el-table__body-wrapper')
-    if (tableBody) {
-      tableBody.scrollLeft = targetScroll
-      console.log('同步到表格:', targetScroll)
-    }
-  } else if (source === 'table' && topScrollbar.value && tableContainer.value) {
-    const tableBody = tableContainer.value.querySelector('.el-table__body-wrapper')
-    if (tableBody) {
-      topScrollbar.value.scrollLeft = tableBody.scrollLeft
-      console.log('同步到顶部:', tableBody.scrollLeft)
-    }
-  }
-  
-  setTimeout(() => {
-    isScrolling = false
-  }, 10)
-}
-
-// 更新顶部滚动条宽度
-const updateTopScrollbarWidth = () => {
-  console.log('updateTopScrollbarWidth 被调用')
-  if (topScrollbar.value && tableContainer.value) {
-    const tableBody = tableContainer.value.querySelector('.el-table__body-wrapper')
-    console.log('找到的元素:', tableBody)
-    if (tableBody) {
-      const scrollContent = topScrollbar.value.querySelector('.top-scrollbar-content')
-      if (scrollContent) {
-        const tableWidth = tableBody.scrollWidth
-        scrollContent.style.width = `${tableWidth}px`
-        console.log('✅ 更新顶部滚动条宽度:', tableWidth, 'px')
-      }
-    }
-  } else {
-    console.log('❌ 找不到 ref 元素:', { topScrollbar: topScrollbar.value, tableContainer: tableContainer.value })
-  }
-}
-
 onMounted(async () => {
   // 加载当前赛事ID
   const competitionId = await getCurrentCompetitionId()
@@ -845,34 +816,6 @@ onMounted(async () => {
 
   loadDictionaries()
   loadPoolData()
-  
-  // 初始化顶部滚动条 - 延迟确保表格渲染完成
-  setTimeout(() => {
-    updateTopScrollbarWidth()
-    
-    // 给表格内部的滚动容器添加滚动监听
-    if (tableContainer.value) {
-      const tableBody = tableContainer.value.querySelector('.el-table__body-wrapper')
-      if (tableBody) {
-        tableBody.addEventListener('scroll', () => {
-          if (!isScrolling) {
-            syncScroll('table')
-          }
-        })
-        console.log('✅ 表格滚动监听已添加')
-      }
-    }
-  }, 1000)
-  
-  // 监听窗口大小变化
-  window.addEventListener('resize', updateTopScrollbarWidth)
-})
-
-// 监听数据变化，更新顶部滚动条
-watch(poolData, () => {
-  setTimeout(() => {
-    updateTopScrollbarWidth()
-  }, 300)
 })
 </script>
 
@@ -886,78 +829,6 @@ watch(poolData, () => {
     display: flex;
     justify-content: space-between;
     align-items: center;
-  }
-  
-  // 顶部横向滚动条
-  .top-scrollbar-wrapper {
-    width: 100%;
-    height: 20px;
-    overflow-x: scroll !important; // 强制显示横向滚动条
-    overflow-y: hidden;
-    margin-bottom: 5px;
-    background: #fafafa;
-    border: 1px solid #e4e7ed;
-    border-radius: 4px;
-    
-    &::-webkit-scrollbar {
-      width: 16px;
-      height: 16px;
-    }
-    
-    &::-webkit-scrollbar-track {
-      background: #f5f7fa;
-      border-radius: 8px;
-      border: 1px solid #dcdfe6;
-    }
-    
-    &::-webkit-scrollbar-thumb {
-      background: #409eff;
-      border-radius: 8px;
-      border: 2px solid #f5f7fa;
-      
-      &:hover {
-        background: #337ecc;
-      }
-    }
-    
-    .top-scrollbar-content {
-      height: 1px;
-      width: 100%; // 宽度会通过JS动态设置
-    }
-  }
-  
-  .table-container {
-    width: 100%;
-    max-height: 600px;
-    overflow-x: auto;
-    overflow-y: auto;
-    
-    // 自定义滚动条样式 - 更宽更明显
-    &::-webkit-scrollbar {
-      width: 16px;
-      height: 16px;
-    }
-    
-    &::-webkit-scrollbar-track {
-      background: #f1f1f1;
-      border-radius: 8px;
-      border: 1px solid #dcdfe6;
-    }
-    
-    &::-webkit-scrollbar-thumb {
-      background: #409eff;
-      border-radius: 8px;
-      border: 2px solid #f1f1f1;
-      
-      &:hover {
-        background: #337ecc;
-      }
-    }
-    
-    // 滚动条角落
-    &::-webkit-scrollbar-corner {
-      background: #f1f1f1;
-    }
   }
 
   .pagination-container {

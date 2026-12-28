@@ -1,8 +1,8 @@
 <template>
-  <div class="score-page">
-    <StageProgress simple />
+  <div class="page-fill score-page">
+    <StageProgress simple class="page-fill-toolbar" />
 
-    <el-card v-loading="loading">
+    <el-card v-loading="loading" class="page-fill-card">
       <template #header>
         <div class="card-header">
           <span>现场打分汇总</span>
@@ -28,6 +28,7 @@
       </template>
 
       <!-- 统计摘要 -->
+      <div class="page-fill-toolbar">
       <el-row :gutter="12" class="summary-row">
         <el-col :span="6">
           <div class="stat-card">
@@ -54,8 +55,10 @@
           </div>
         </el-col>
       </el-row>
+      </div>
 
-      <el-table :data="scores" border stripe max-height="600">
+      <FillTableArea v-slot="{ height }">
+      <el-table :data="pagedScores" border stripe :height="height" style="width: 100%">
         <el-table-column prop="sessionCode" label="专场" min-width="180" show-overflow-tooltip />
         <el-table-column prop="sessionOrder" label="顺序" width="60" align="center" />
         <el-table-column prop="projectName" label="项目名称" min-width="180" show-overflow-tooltip />
@@ -96,6 +99,19 @@
           </template>
         </el-table-column>
       </el-table>
+      </FillTableArea>
+
+      <div v-if="scores.length > 0" class="page-fill-footer list-footer">
+        <span>共 {{ scores.length }} 条现场打分记录</span>
+        <el-pagination
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          :total="scores.length"
+          :page-sizes="pageSizes"
+          :background="true"
+          layout="total, sizes, prev, pager, next, jumper"
+        />
+      </div>
     </el-card>
 
     <!-- 详细评分弹窗 -->
@@ -153,15 +169,27 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getCurrentCompetitionId, getCurrentCompetitionIdSync } from '@/utils/competition'
 import { getFinalScores, getFinalSessions } from '@/api/admin'
+import FillTableArea from '@/components/FillTableArea.vue'
 
 const competitionId = ref(getCurrentCompetitionIdSync())
 
 const sessions = ref([])
 const scores = ref([])
+const currentPage = ref(1)
+const pageSize = ref(20)
+const pageSizes = [10, 20, 50, 100]
+const pagedScores = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return scores.value.slice(start, start + pageSize.value)
+})
+watch(scores, (list) => {
+  const maxPage = Math.max(1, Math.ceil(list.length / pageSize.value) || 1)
+  if (currentPage.value > maxPage) currentPage.value = maxPage
+})
 const loading = ref(false)
 const filterSession = ref('')
 
@@ -181,6 +209,7 @@ const loadScores = async () => {
   try {
     const res = await getFinalScores(competitionId.value, filterSession.value || undefined)
     scores.value = res.success ? (res.data || []) : []
+    currentPage.value = 1
     if (!res.success) ElMessage.error(res.message || '加载评分数据失败')
   } catch {
     ElMessage.error('加载评分数据失败')
@@ -214,7 +243,6 @@ onMounted(async () => {
 
 <style scoped lang="scss">
 .score-page {
-  padding: 20px;
 }
 
 .card-header {
@@ -256,6 +284,15 @@ onMounted(async () => {
 
 .score-empty {
   color: #c0c4cc;
+}
+
+.list-footer {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .opinion-text {

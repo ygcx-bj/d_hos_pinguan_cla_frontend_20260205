@@ -1,5 +1,6 @@
 <template>
-  <div class="user-management">
+  <div class="page-fill user-management">
+    <div class="page-fill-toolbar">
     <!-- 统计卡片 -->
     <el-row :gutter="20" class="stats-row">
       <el-col :span="6">
@@ -94,14 +95,17 @@
         </el-form-item>
       </el-form>
     </el-card>
+    </div>
 
     <!-- 用户列表 -->
-    <el-card shadow="never" class="table-card">
+    <el-card shadow="never" class="page-fill-card table-card">
+      <FillTableArea v-slot="{ height }">
       <el-table
         :data="users"
         border
         stripe
         v-loading="tableLoading"
+        :height="height"
         style="width: 100%"
       >
         <el-table-column prop="id" label="ID" width="80" align="center" />
@@ -158,8 +162,10 @@
           </template>
         </el-table-column>
       </el-table>
+      </FillTableArea>
 
       <!-- 分页 -->
+      <div class="page-fill-footer">
       <el-pagination
         v-model:current-page="currentPage"
         v-model:page-size="pageSize"
@@ -170,6 +176,7 @@
         @current-change="loadUsers"
         @size-change="handleSizeChange"
       />
+      </div>
     </el-card>
 
     <!-- 创建评委对话框 -->
@@ -303,6 +310,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import dayjs from 'dayjs'
 import InstitutionSelector from '@/components/InstitutionSelector.vue'
+import FillTableArea from '@/components/FillTableArea.vue'
 import { queryUsers, createReviewer, disableUser, enableUser, getUserStatistics } from '@/api/user'
 import { resetUserPassword } from '@/api/admin'
 
@@ -603,8 +611,6 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .user-management {
-  padding: 20px;
-
   .stats-row {
     margin-bottom: 20px;
 
